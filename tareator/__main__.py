@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-__version__ = "1.3"
+__version__ = "3.0"
 __author__ = "@jartigag"
 __url__ = "https://github.com/jartigag/tareator"
 
@@ -18,7 +18,7 @@ from .tasks_utils import bold, red, green
 from .commands    import commands_list, timetracker_commands
 from .tasks_utils import basic_taskscommands, advanced_taskscommands
 
-tasks_file = sys.argv[1] if len(sys.argv)>1 else 'README.md'
+tasks_file = sys.argv[1] if len(sys.argv)>1 else 'tareas.todotxt'
 register_file = path.join( path.dirname(tasks_file), 'register{}.csv'.format( '' if len(sys.argv)==1 else '.'+path.splitext(path.basename(tasks_file))[0]) )
 
 def init(silent_flag=False, publisher_function='register2shptime'):
@@ -40,18 +40,10 @@ def init(silent_flag=False, publisher_function='register2shptime'):
     if not silent_flag:
         write_register_file('--open tareator--', now)
 
-    # support both styles on a tasks-list:
-    symbol = '[x]'
-    alt_symbol = '- [x]'
-    with open(tasks_file) as f:
-        fi = f.read()
-        if any( alt_symbol.replace('x',c) in fi for c in 'x/ '):
-        #                                   [x], [/], [ ] ^^^
-            symbol = alt_symbol
     marks = {
-        'done': symbol,
-        'wip': symbol.replace('x','/'),
-        'to-do': symbol.replace('x',' ')
+        'done': '[x]',
+        'wip': '[/]',
+        'to-do': '[ ]'
     }
 
     return marks, silent_flag, publisher_function
@@ -74,7 +66,7 @@ escribí este script para solventar dos requerimientos comunes en una jornada la
  - rellenar cómodamente el registro de horas con lo que he hecho
 
 el funcionamiento de {bold('tareator')} se basa simplemente en dos ficheros de texto: una lista (que podría llamarse,
-por ejemplo, tareas.md) y register.csv como histórico.
+por ejemplo, tareas.todotxt) y register.csv como histórico.
 
 durante la jornada voy marcando tareas como en progreso o completadas, y apunto qué otras cosas he hecho.
 
@@ -94,9 +86,8 @@ una funcionalidad muy interesante es etiquetar con {bold('alias de proyectos')} 
 si escribo "explicar cómo funciona #tareator", cuando haga /commit, el publicador (en este caso, shptime)
 recibirá "tareator" como proyecto al que debe asignar esas horas.
 
-además, también se pueden usar {bold('conjuntos de subtareas')} para agrupar tareas relacionadas bajo un mismo título.
-esto puede ayudar a nivel organizativo, si quieres tener varias listas en un único fichero (por ejemplo,
-tareas.md). por lo demás, funcionan igual.
+las tareas usan el formato todo.txt: las pendientes van en texto plano, las completadas empiezan con
+'x'y los proyectos y contextos se representan con los prefijos + y @.
 
 == COMANDOS BÁSICOS DE TAREAS:{basic_taskscommands}
 

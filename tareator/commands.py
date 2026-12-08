@@ -40,12 +40,14 @@ def print_register(register_file):
         print(p)
 
 def clear_dones(t):
-    with open(t.tasks_file) as readf, open(f"{t.tasks_file}.tmp","w") as writef:
-        for line in readf.readlines():
-            if not line.startswith(t.marks['done']):
+    with open(t.tasks_file, encoding='utf-8') as readf:
+        lines = readf.readlines()
+
+    with open(t.tasks_file, 'w', encoding='utf-8', newline='') as writef:
+        for line in lines:
+            stripped = line.strip()
+            if not (stripped.startswith('x ') or stripped.startswith('- [x]')):
                 writef.write(line)
-    system(f'cat {t.tasks_file}.tmp > {t.tasks_file} && rm {t.tasks_file}.tmp') # to keep same inode (symbolic links)
-    t.write_tasks_file() # to clear empty titles
     t.read_tasks_file()
     print(f"{green('[+]')} has limpiado las tareas completadas")
 
