@@ -160,9 +160,9 @@ def todotxt_to_md(line: str, dataview_mode: bool = False) -> str | None:
     else:
         meta_parts = []
         if creation_date:
-            meta_parts.append(f"Ô×ò {creation_date}")
+            meta_parts.append(f"\N{HEAVY PLUS SIGN} {creation_date}")
         if completion_date:
-            meta_parts.append(f"Ô£à {completion_date}")
+            meta_parts.append(f"\N{WHITE HEAVY CHECK MARK} {completion_date}")
 
     suffix = (" " + " ".join(meta_parts)) if meta_parts else ""
     body = re.sub(r"\s+", " ", f"{rest}{suffix}").strip()
