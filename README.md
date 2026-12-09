@@ -32,7 +32,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 
 ### Publicación en time-tracker
 - [x] Generar `commit.tmp`
-- [x] #alias
+- [x] #alias para proyectos (shptime asocia el ID de cada uno)
 - [x] Editar `intervals.template`
 - [x] Redondear con bloques de 15 mins
 
@@ -60,7 +60,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
   - [x] Manejar [subtareas: se ignoran](https://github.com/todotxt/todo.txt-cli/issues/390).
 ```todotxt
 (A) trabajar con ambos formatos, prefiriendo todotxt +v3.1
-archivar completadas en done.txt +v3.2
+archivar completadas en done.txt con /clear +v3.2
 commitear done.txt al cerrar tareator +v3.2
 incluir tests
 ```
