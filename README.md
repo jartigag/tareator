@@ -56,7 +56,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ## v3.0
 
 ### Soporte formato todo.txt
-- [ ] Convertir tareas (empiezan por `- [`) a todotxt y viceversa
+- [ ] Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
   - [ ] Manejar subtareas
 ```todotxt
 (A) trabajar con ambos formatos, prefiriendo todotxt +v3.1
