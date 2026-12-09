@@ -51,7 +51,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ### Visualización
 - [x] Demo mínima con cal-heatmap
 
-![](screenshot.png)
+![](visualization/screenshot.png)
 
 ## v3.0
 
