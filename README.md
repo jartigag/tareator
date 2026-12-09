@@ -56,11 +56,11 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ## v3.0
 
 ### Soporte formato todo.txt
-- [ ] Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
-  - [ ] Manejar subtareas
+- [x] Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
+  - [x] Manejar [subtareas: se ignoran](https://github.com/todotxt/todo.txt-cli/issues/390).
 ```todotxt
 (A) trabajar con ambos formatos, prefiriendo todotxt +v3.1
-(B) incluir tests +v3.1
 archivar completadas en done.txt +v3.2
 commitear done.txt al cerrar tareator +v3.2
+incluir tests
 ```
