@@ -3,10 +3,10 @@
 #date: 09/11/2020
 
 #usage: just `./install.sh`
-#       or `./install.sh my_tasks.todotxt` if you want to make my_tasks.todotxt as your tasks-list by default
+#       or `./install.sh my_tasks.md` if you want to make my_tasks.md as your tasks-list by default
 
-default_tasks_file=${1:-'tareas.todotxt'} # default_tasks_file will be hardcoded if $1 is not empty.
-# even so, a tasks_file can always be passed as an argument (e.g.: `tareator tasks-myproject.todotxt`)
+default_tasks_file=${1:-'tareas.md'} #  default_tasks_file will be hardcoded if $1 is non-empty.
+#  even so, a tasks_file can always be passed as an argument (e.g.: `tareator tasks-myproject.md`)
 
 cat << EOF > /tmp/tareator
 #!/bin/bash
@@ -29,7 +29,7 @@ sudo chmod +x /usr/bin/tareator
 #tip:
 # you may be interested in adding shorcuts like these to your .bash_aliases:
 #
-# alias tp='tareator ~/.tareator/tareas-personal.todotxt'
-# alias tt='tareator ~/.tareator/tareas-trabajo.todotxt'
-# alias tps='tareator ~/.tareator/tareas-personal.todotxt -s'
-# alias tts='tareator ~/.tareator/tareas-trabajo.todotxt -s'
+# alias tp='tareator ~/.tareator/tareas-personal.md'
+# alias tt='tareator ~/.tareator/tareas-trabajo.md'
+# alias tps='tareator ~/.tareator/tareas-personal.md -s'
+# alias tts='tareator ~/.tareator/tareas-trabajo.md -s'
