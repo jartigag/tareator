@@ -3,11 +3,8 @@ Esta herramienta ayuda a gestionar una lista de tareas típica, como por ejemplo
 [![](360282.cast.svg)](https://asciinema.org/a/360282)
 
 Pretende ser:
-
 - Sencilla de usar
-
 - Fácil de modificar
-
 - Modular y extensible
 
 Se ha orientado a que, de su uso cotidiano, se extraigan los datos necesarios para completar automáticamente las entradas de un [time-tracker](https://en.wikipedia.org/wiki/Time-tracking_software).
@@ -19,6 +16,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 # tareator
 
 ## v1.0
+
 - [x] Elegir nombre
 
 ### Funcionalidades básicas
@@ -62,5 +60,5 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 (A) trabajar con ambos formatos, prefiriendo todotxt +v3.1
 archivar completadas en done.txt con /clear +v3.2
 commitear done.txt al cerrar tareator +v3.2
-incluir tests
+x incluir tests
 ```
