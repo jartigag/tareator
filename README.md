@@ -1,6 +1,6 @@
 Esta herramienta ayuda a gestionar una lista de tareas típica, como por ejemplo este mismo README.
 
-<p align="center"><a href="https://asciinema.org/a/360282" target="_blank"><img src="https://asciinema.org/a/360282.svg" /></a></p>
+[![](360282.cast.svg)](https://asciinema.org/a/360282)
 
 Pretende ser:
 - Sencilla de usar
@@ -11,7 +11,7 @@ Se ha orientado a que, de su uso cotidiano, se extraigan los datos necesarios pa
 
 Además, produce un fichero CSV en el que se registra cuándo se ha realizado cada acción. Sobre él se podrán hacer análisis posteriores con otras herramientas.
 
-Se hace una explicación un poco más desarrollada en [este post](https://jartigag.blog/tareator).
+Se hace una explicación un poco más desarrollada en [este post](https://jartigag.github.io/blog/tareator).
 
 # tareator
 
@@ -52,7 +52,13 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ![](visualization/screenshot.png)
 
 ## v3.0
+
+### Soporte formato todo.txt
+- [x] Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
+  - [x] Manejar [subtareas: se ignoran](https://github.com/todotxt/todo.txt-cli/issues/390).
 ```todotxt
-x 2026-12-08 simplificar al máximo la base de código
-x 2026-12-08 usar el formato definido en https://todotxt.org/ (tareas.md será tareas.todotxt)
+(A) trabajar con ambos formatos, prefiriendo todotxt +v3.1
+archivar completadas en done.txt con /clear +v3.2
+commitear done.txt al cerrar tareator +v3.2
+x incluir tests
 ```

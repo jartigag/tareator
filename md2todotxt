@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+
+import sys
+import re
+import argparse
+from datetime import datetime, date
+
+def parse_date(date_str: str) -> date:
+    return datetime.strptime(date_str, "%Y-%m-%d").date()
+
+def parse_dataview(text: str) -> tuple[str, date | None, str, date | None]:
+    completion_date: date | None = None
+    priority: str = ""
+    creation_date: date | None = None
+
+    # 1. completion date [completion:: yyyy-mm-dd]
+    comp_match = re.search(r"\[completion::\s*(\d{4}-\d{2}-\d{2})\]", text)
+    if comp_match:
+        completion_date = parse_date(comp_match.group(1))
+        text = re.sub(r"\s*\[completion::\s*\d{4}-\d{2}-\d{2}\]", "", text)
+
+    # 2. priority [priority:: high/medium/low/highest/lowest]
+    prio_match = re.search(r"\[priority::\s*([a-zA-Z]+)\]", text, re.IGNORECASE)
+    if prio_match:
+        val: str = prio_match.group(1).lower()
+        prio_map = {
+            "highest": "(A) ",
+            "high": "(A) ",
+            "medium": "(B) ",
+            "low": "(C) ",
+            "lowest": "(D) ",
+        }
+        priority = prio_map.get(val, "")
+        text = re.sub(r"\s*\[priority::\s*[a-zA-Z]+\]", "", text, flags=re.IGNORECASE)
+
+    # 3. creation date [created:: yyyy-mm-dd]
+    crea_match = re.search(r"\[created::\s*(\d{4}-\d{2}-\d{2})\]", text)
+    if crea_match:
+        creation_date = parse_date(crea_match.group(1))
+        text = re.sub(r"\s*\[created::\s*\d{4}-\d{2}-\d{2}\]", "", text)
+
+    # 4. due date [due:: yyyy-mm-dd] -> due:yyyy-mm-dd
+    text = re.sub(r"\[due::\s*(\d{4}-\d{2}-\d{2})\]", r"due:\1", text)
+
+    # 5. other dataview inline fields [key:: value] -> key:value (e.g., start, scheduled)
+    text = re.sub(r"\[([a-zA-Z0-9_-]+)::\s*([^\]]+)\]", r"\1:\2", text)
+
+    return text, completion_date, priority, creation_date
+
+def parse_emoji(text: str) -> tuple[str, date | None, str, date | None]:
+    completion_date: date | None = None
+    priority: str = ""
+    creation_date: date | None = None
+
+    # 1. completion date ✅ yyyy-mm-dd
+    comp_match = re.search(r"✅\s*(\d{4}-\d{2}-\d{2})", text)
+    if comp_match:
+        completion_date = parse_date(comp_match.group(1))
+        text = re.sub(r"\s*✅\s*\d{4}-\d{2}-\d{2}", "", text)
+
+    # 2. emoji priorities (🔺, ⏫, 🔼, 🔽, ⏬)
+    emoji_map = {
+        "🔺": "(A) ",
+        "⏫": "(A) ",
+        "🔼": "(B) ",
+        "🔽": "(C) ",
+        "⏬": "(D) ",
+    }
+    for emoji, prio_txt in emoji_map.items():
+        if emoji in text:
+            priority = prio_txt
+            text = text.replace(emoji, "")
+            break
+
+    # 3. creation date ➕ yyyy-mm-dd
+    crea_match = re.search(r"➕\s*(\d{4}-\d{2}-\d{2})", text)
+    if crea_match:
+        creation_date = parse_date(crea_match.group(1))
+        text = re.sub(r"\s*➕\s*\d{4}-\d{2}-\d{2}", "", text)
+
+    # 4. other emoji dates (📅 due, ⏳ scheduled, 🛫 start)
+    text = re.sub(r"📅\s*(\d{4}-\d{2}-\d{2})", r"due:\1", text)
+    text = re.sub(r"⏳\s*(\d{4}-\d{2}-\d{2})", r"scheduled:\1", text)
+    text = re.sub(r"🛫\s*(\d{4}-\d{2}-\d{2})", r"start:\1", text)
+
+    return text, completion_date, priority, creation_date
+
+def convert_line(line: str, dataview_mode: bool = False) -> str | None:
+    # check if the line is a valid markdown task (- [ ] or - [x])
+    task_match = re.match(r"^\s*-\s+\[([ xX])\]\s+(.*)$", line)
+    if not task_match:
+        return None
+
+    status = task_match.group(1).lower()
+    text = task_match.group(2).strip()
+
+    completion_date: date | None
+    priority: str
+    creation_date: date | None
+
+    if dataview_mode:
+        text, completion_date, priority, creation_date = parse_dataview(text)
+    else:
+        text, completion_date, priority, creation_date = parse_emoji(text)
+
+    # convert #tag -> +tag
+    text = re.sub(r"(^|\s)#([^\s#]+)", r"\1+\2", text)
+
+    # clean up multiple spaces left after removing metadata
+    text = re.sub(r"\s+", " ", text).strip()
+
+    # format dates to yyyy-mm-dd strings if present
+    comp_str = f"{completion_date.strftime('%Y-%m-%d')} " if completion_date else ""
+    crea_str = f"{creation_date.strftime('%Y-%m-%d')} " if creation_date else ""
+
+    # assemble final line according to the official todo.txt spec
+    if status == "x":
+        return f"x {comp_str}{crea_str}{text}".strip()
+    else:
+        return f"{priority}{crea_str}{text}".strip()
+
+def todotxt_to_md(line: str, dataview_mode: bool = False) -> str | None:
+    raw = line.strip()
+    if not raw:
+        return None
+
+    done = bool(re.match(r"^x\s+", raw))
+    rest = re.sub(r"^x\s+", "", raw) if done else raw
+
+    prio_map = {"(A)": "high", "(B)": "medium", "(C)": "low", "(D)": "lowest"}
+    prio_match = re.match(r"^\(([A-Z])\)\s+(.*)$", rest)
+    priority = ""
+    if prio_match and not done:
+        priority = prio_map.get(prio_match.group(1), "")
+        rest = prio_match.group(2)
+
+    dates = re.findall(r"^(\d{4}-\d{2}-\d{2})\s+", rest)
+    rest = re.sub(r"^(?:\d{4}-\d{2}-\d{2}\s+){1,2}", "", rest)
+
+    completion_date = dates[0] if (done and len(dates) >= 1) else ""
+    creation_date = (
+        dates[1]
+        if (done and len(dates) >= 2)
+        else (dates[0] if (not done and len(dates) >= 1) else "")
+    )
+
+    # convert +tag -> #tag
+    rest = re.sub(r"(^|\s)\+([^\s+]+)", r"\1#\2", rest)
+
+    # convert key:value -> [key:: value] when --dataview is active
+    if dataview_mode:
+        rest = re.sub(r"(^|\s)([a-zA-Z0-9_-]+):(\S+)", r"\1[\2:: \3]", rest)
+        meta_parts = []
+        if priority:
+            meta_parts.append(f"[priority:: {priority}]")
+        if creation_date:
+            meta_parts.append(f"[created:: {creation_date}]")
+        if completion_date:
+            meta_parts.append(f"[completion:: {completion_date}]")
+    else:
+        meta_parts = []
+        if creation_date:
+            meta_parts.append(f"\N{HEAVY PLUS SIGN} {creation_date}")
+        if completion_date:
+            meta_parts.append(f"\N{WHITE HEAVY CHECK MARK} {completion_date}")
+
+    suffix = (" " + " ".join(meta_parts)) if meta_parts else ""
+    body = re.sub(r"\s+", " ", f"{rest}{suffix}").strip()
+    checkbox = "x" if done else " "
+    return f"- [{checkbox}] {body}"
+
+def main() -> None:
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
+        description="Convert Markdown tasks (Obsidian Tasks / TaskForge) to todo.txt format from stdin."
+    )
+    parser.add_argument(
+        "--dataview",
+        action="store_true",
+        help="Parse Dataview inline metadata ([field:: value]) instead of emojis.",
+    )
+    parser.add_argument(
+        "--to-md",
+        action="store_true",
+        help="Convert todo.txt lines from stdin back to Markdown tasks.",
+    )
+    args = parser.parse_args()
+
+    # prevent hanging if executed without piped input
+    if sys.stdin.isatty():
+        parser.print_help(sys.stderr)
+        sys.exit(1)
+
+    for line in sys.stdin:
+        result = (
+            todotxt_to_md(line, dataview_mode=args.dataview)
+            if args.to_md
+            else convert_line(line, dataview_mode=args.dataview)
+        )
+        if result:
+            print(result)
+
+if __name__ == "__main__":
+    main()
