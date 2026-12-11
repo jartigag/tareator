@@ -10,13 +10,13 @@ from os import system, path
 from datetime import datetime
 
 #class:
-from .tasks_utils import Tasks
+from .tasks import Tasks
 #functions:
 from .commands    import parse_commands, prompt_commands, complete_commands
-from .tasks_utils import bold, red, green
+from .tasks import bold, red, green
 #variables:
 from .commands    import commands_list, timetracker_commands
-from .tasks_utils import basic_taskscommands, advanced_taskscommands
+from .tasks import basic_taskscommands, advanced_taskscommands
 
 tasks_file = sys.argv[1] if len(sys.argv)>1 else 'readme.todotxt'
 register_file = path.join( path.dirname(tasks_file), 'register{}.csv'.format( '' if len(sys.argv)==1 else '.'+path.splitext(path.basename(tasks_file))[0]) )

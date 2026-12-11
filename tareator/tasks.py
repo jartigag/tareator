@@ -21,7 +21,7 @@ basic_taskscommands = f"""
 {bold('.5')}                          marca la tarea 5 como en progreso (si había otra en progreso, esa vuelve a pendiente)"""
 
 advanced_taskscommands = f"""
-{bold('+proyecto')}                  etiqueta una tarea con un proyecto
+{bold('+proyecto')}                   etiqueta una tarea con un proyecto
 {bold('@contexto')}                   etiqueta una tarea con un contexto"""
 
 class Tasks:
