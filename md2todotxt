@@ -169,7 +169,8 @@ def todotxt_to_md(line: str, dataview_mode: bool = False) -> str | None:
     checkbox = "x" if done else " "
     return f"- [{checkbox}] {body}"
 
-def main() -> None:
+if __name__ == "__main__":
+
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         description="Convert Markdown tasks (Obsidian Tasks / TaskForge) to todo.txt format from stdin."
     )
@@ -198,6 +199,3 @@ def main() -> None:
         )
         if result:
             print(result)
-
-if __name__ == "__main__":
-    main()
