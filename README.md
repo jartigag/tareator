@@ -53,6 +53,8 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 
 ## v3.0
 
+![](https://github.com/todotxt/todo.txt/raw/master/description.svg)
+
 ### Soporte formato todo.txt
 - [x] Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
   - [x] Manejar [subtareas: se ignoran](https://github.com/todotxt/todo.txt-cli/issues/390).
