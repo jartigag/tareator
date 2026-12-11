@@ -18,7 +18,7 @@ from .tasks_utils import bold, red, green
 from .commands    import commands_list, timetracker_commands
 from .tasks_utils import basic_taskscommands, advanced_taskscommands
 
-tasks_file = sys.argv[1] if len(sys.argv)>1 else 'tareas.todotxt'
+tasks_file = sys.argv[1] if len(sys.argv)>1 else 'readme.todotxt'
 register_file = path.join( path.dirname(tasks_file), 'register{}.csv'.format( '' if len(sys.argv)==1 else '.'+path.splitext(path.basename(tasks_file))[0]) )
 
 def init(silent_flag=False, publisher_function='register2shptime'):
@@ -65,8 +65,8 @@ escribí este script para solventar dos requerimientos comunes en una jornada la
  - anotar las tareas pendientes
  - rellenar cómodamente el registro de horas con lo que he hecho
 
-el funcionamiento de {bold('tareator')} se basa simplemente en dos ficheros de texto: una lista (que podría llamarse,
-por ejemplo, tareas.todotxt) y register.csv como histórico.
+el funcionamiento de {bold('tareator')} se basa simplemente en dos ficheros de texto: una lista (readme.todotxt
+por defecto, que también puede ser un README.md) y register.csv como histórico.
 
 durante la jornada voy marcando tareas como en progreso o completadas, y apunto qué otras cosas he hecho.
 

@@ -1,0 +1,19 @@
+x 2020-01-08 Elegir nombre
+x 2019-12-16 Añadir tareas como pendientes
+x 2019-12-16 Marcar tareas como completadas
+x 2019-12-16 Marcar una tarea como "en progreso"
+x 2020-01-05 Generar `register.csv`
+x 2020-01-05 Añadir acciones (no tareas) que van directamente a `register.csv`
+x 2019-12-27 Generar `commit.tmp`
+x 2019-12-29 +alias para proyectos (shptime asocia el ID de cada uno)
+x 2020-01-08 Editar `intervals.template`
+x 2020-08-19 Redondear con bloques de 15 mins
+x 2020-08-24 Deshacer última acción
+x 2020-08-27 Subtareas
+x 2020-12-10 Registrar "--{open,close} tareator--"
+x 2020-12-10 e (abrir `tareas.md` en editor)
+x 2020-12-10 r (abrir `register.csv` en editor)
+x 2020-12-10 --silent flag
+x 2021-01-10 Demo mínima con cal-heatmap
+x 2026-12-09 Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
+x 2026-12-09 Manejar [subtareas: se ignoran](https://github.com/todotxt/todo.txt-cli/issues/390).
