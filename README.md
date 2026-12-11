@@ -59,7 +59,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 - [x] Convertir tareas (empiezan por `- [`) a todotxt y viceversa: [`md2todotxt`](md2todotxt)
   - [x] Manejar [subtareas: se ignoran](https://github.com/todotxt/todo.txt-cli/issues/390).
 ```todotxt
-(A) trabajar con ambos formatos, prefiriendo todotxt +v3.1
+x 2026-12-11 trabajar con ambos formatos, prefiriendo todotxt +v3.1
 archivar completadas en done.txt con /clear +v3.2
 commitear done.txt al cerrar tareator +v3.2
 x incluir tests
