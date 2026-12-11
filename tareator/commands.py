@@ -1,7 +1,7 @@
 import csv
 from os import system
 from .timetracker import edit_commit
-from .tasks_utils import bold, red, green
+from .tasks import bold, red, green
 
 commands_list = ["/registro", "/commit", "/intervalos", "/clear", "/deshacer"]
 
