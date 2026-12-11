@@ -1,4 +1,6 @@
 import csv
+from contextlib import redirect_stdout
+from io import StringIO
 import os
 import subprocess
 import sys
@@ -13,6 +15,115 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class TareatorCliIntegrationTests(unittest.TestCase):
+    def test_todotxt_sort_orders_raw_task_lines_case_insensitively(self):
+        from tareator.tasks_utils import todotxt_sort
+
+        lines = [
+            "x 2026-12-10 🛒 cosa1",
+            "(B) tarea1",
+            "(A) 🛒 cosa2",
+            "(C) tarea2",
+        ]
+
+        self.assertEqual(
+            todotxt_sort(lines),
+            [
+                "(A) 🛒 cosa2",
+                "(B) tarea1",
+                "(C) tarea2",
+                "x 2026-12-10 🛒 cosa1",
+            ],
+        )
+
+    def test_todotxt_sort_preserves_input_order_for_case_insensitive_ties(self):
+        from tareator.tasks_utils import todotxt_sort
+
+        lines = ["(A) tarea1", "(A) TAREA1"]
+
+        self.assertEqual(todotxt_sort(lines), lines)
+
+    def test_cli_prints_sorted_tasks_with_new_indexes(self):
+        from tareator.tasks_utils import Tasks
+
+        with tempfile.TemporaryDirectory() as directory:
+            tasks_file = Path(directory) / "tareas.todotxt"
+            tasks_file.write_text(
+                "(B) tarea1\n(A) 🛒 cosa2\nx 2026-12-10 🛒 cosa1\n",
+                encoding="utf-8",
+            )
+            marks = {"done": "[x]", "wip": "[/]", "to-do": "[ ]"}
+            output = StringIO()
+
+            with redirect_stdout(output):
+                tasks = Tasks(str(tasks_file), marks)
+
+            printed_tasks = [
+                line for line in output.getvalue().splitlines()
+                if line and line[0].isdigit() and ".[" in line
+            ]
+
+        self.assertEqual(
+            printed_tasks,
+            ["0.[ ] (A) 🛒 cosa2", "1.[ ] (B) tarea1", "2.[x] 🛒 cosa1"],
+        )
+        self.assertEqual(
+            [task["task"] for task in tasks.tasks],
+            ["(B) tarea1", "(A) 🛒 cosa2", "🛒 cosa1"],
+        )
+
+    def test_markdown_tasks_ignore_other_lines_and_preserve_document(self):
+        from tareator.tasks_utils import Tasks
+
+        with tempfile.TemporaryDirectory() as directory:
+            tasks_file = Path(directory) / "README.md"
+            tasks_file.write_text(
+                "# Título\nTexto que no es tarea\n- [ ] tarea2\n- [ ] tarea1\n",
+                encoding="utf-8",
+            )
+            marks = {"done": "[x]", "wip": "[/]", "to-do": "[ ]"}
+            output = StringIO()
+
+            with redirect_stdout(output):
+                tasks = Tasks(str(tasks_file), marks)
+                tasks.mark_as_done(0, datetime(2026, 12, 11, 12, 0))
+                tasks.add_task("tarea3")
+
+            lines = tasks_file.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(
+            [task["task"] for task in tasks.tasks],
+            ["tarea2", "tarea1", "tarea3"],
+        )
+        self.assertEqual(
+            lines,
+            [
+                "# Título",
+                "Texto que no es tarea",
+                "- [ ] tarea2",
+                "- [x] tarea1",
+                "- [ ] tarea3",
+            ],
+        )
+
+    def test_cli_selection_uses_sorted_index_without_reordering_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tasks_file = Path(directory) / "tareas.todotxt"
+            tasks_file.write_text(
+                "(B) tarea1\n(A) 🛒 cosa2\nx 2026-12-10 🛒 cosa1\n",
+                encoding="utf-8",
+            )
+
+            process = self.run_cli(tasks_file, "0\n")
+            saved_lines = tasks_file.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(saved_lines[0], "(B) tarea1")
+        self.assertTrue(saved_lines[1].startswith("x "))
+        self.assertIn("(A) 🛒 cosa2", saved_lines[1])
+        self.assertTrue(saved_lines[2].startswith("x "))
+        self.assertIn("🛒 cosa1", saved_lines[2])
+        self.assertIn("has marcado", process.stdout)
+        self.assertIn("como hecha", process.stdout)
+
     def run_cli(self, tasks_file, input_text):
         with tempfile.TemporaryDirectory() as shim_directory:
             Path(shim_directory, "readline.py").write_text(
@@ -28,6 +139,8 @@ class TareatorCliIntegrationTests(unittest.TestCase):
                     [shim_directory, str(PROJECT_ROOT), environment.get("PYTHONPATH")],
                 )
             )
+            environment["PYTHONIOENCODING"] = "utf-8"
+            environment["PYTHONUTF8"] = "1"
             process = subprocess.run(
                 [sys.executable, "-m", "tareator", str(tasks_file), "--silent"],
                 cwd=PROJECT_ROOT,
@@ -53,13 +166,13 @@ class TareatorCliIntegrationTests(unittest.TestCase):
     def test_wip_tasks_keep_only_one_task_in_progress(self):
         with tempfile.TemporaryDirectory() as directory:
             tasks_file = Path(directory) / "tasks.todotxt"
-            tasks_file.write_text("Primera tarea\nSegunda tarea\n", encoding="utf-8")
+            tasks_file.write_text("Segunda tarea\nPrimera tarea\n", encoding="utf-8")
 
             process = self.run_cli(tasks_file, ".0\n.1\n")
 
             tasks_text = tasks_file.read_text(encoding="utf-8")
-            self.assertIn("Primera tarea", tasks_text)
             self.assertIn("[/] Segunda tarea", tasks_text)
+            self.assertIn("Primera tarea", tasks_text)
             self.assertNotIn("[/] Primera tarea", tasks_text)
             self.assertIn("has marcado 'Segunda tarea' como en progreso", process.stdout)
 

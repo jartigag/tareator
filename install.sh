@@ -5,7 +5,7 @@
 #usage: just `./install.sh`
 #       or `./install.sh my_tasks.md` if you want to make my_tasks.md as your tasks-list by default
 
-default_tasks_file=${1:-'tareas.md'} #  default_tasks_file will be hardcoded if $1 is non-empty.
+default_tasks_file=${1:-"$(pwd)/readme.todotxt"} #  default_tasks_file will be hardcoded if $1 is non-empty.
 #  even so, a tasks_file can always be passed as an argument (e.g.: `tareator tasks-myproject.md`)
 
 cat << EOF > /tmp/tareator
