@@ -64,3 +64,23 @@ sustituir /clear por /archivar completadas en done.txt +v3.2
 commitear done.txt al cerrar tareator +v3.2
 incluir tests
 ```
+
+## Versión web
+
+La interfaz estática está en [`web/index.html`](web/index.html) y usa
+[hterm](https://github.com/chromium/hterm) para reproducir la terminal en el
+navegador. Abre ese archivo con un servidor HTTP local:
+
+```bash
+python -m http.server -d web/
+```
+
+Después abre la dirección local que muestra el servidor. Las tareas se
+conservan en `localStorage` y se pueden importar/exportar como archivos
+`.todotxt`.
+
+Las pruebas de integración de la interfaz web se ejecutan con Node.js:
+
+```bash
+node --test tests/test_web_integration.js
+```

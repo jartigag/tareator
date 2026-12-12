@@ -16,7 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 class TareatorCliIntegrationTests(unittest.TestCase):
     def test_todotxt_sort_orders_raw_task_lines_case_insensitively(self):
-        from tareator.tasks_utils import todotxt_sort
+        from tareator.tasks import todotxt_sort
 
         lines = [
             "x 2026-12-10 🛒 cosa1",
@@ -36,14 +36,14 @@ class TareatorCliIntegrationTests(unittest.TestCase):
         )
 
     def test_todotxt_sort_preserves_input_order_for_case_insensitive_ties(self):
-        from tareator.tasks_utils import todotxt_sort
+        from tareator.tasks import todotxt_sort
 
         lines = ["(A) tarea1", "(A) TAREA1"]
 
         self.assertEqual(todotxt_sort(lines), lines)
 
     def test_cli_prints_sorted_tasks_with_new_indexes(self):
-        from tareator.tasks_utils import Tasks
+        from tareator.tasks import Tasks
 
         with tempfile.TemporaryDirectory() as directory:
             tasks_file = Path(directory) / "tareas.todotxt"
@@ -72,7 +72,7 @@ class TareatorCliIntegrationTests(unittest.TestCase):
         )
 
     def test_markdown_tasks_ignore_other_lines_and_preserve_document(self):
-        from tareator.tasks_utils import Tasks
+        from tareator.tasks import Tasks
 
         with tempfile.TemporaryDirectory() as directory:
             tasks_file = Path(directory) / "README.md"
