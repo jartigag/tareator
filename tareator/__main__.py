@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-__version__ = "3.0"
+__version__ = "3.1"
 __author__ = "@jartigag"
 __url__ = "https://github.com/jartigag/tareator"
 
