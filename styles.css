@@ -135,11 +135,37 @@ h1 {
   background: #46d39a;
 }
 
-.terminal-title {
+.terminal-paste {
   margin-left: auto;
+  border: 1px solid #31415f;
+  border-radius: 0.45rem;
+  padding: 0.3rem 0.55rem;
+  background: #18243b;
+  color: #dbe7ff;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.terminal-paste:hover,
+.terminal-paste:focus-visible {
+  border-color: #72a5ff;
+}
+
+.terminal-paste:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.terminal-title {
+  min-width: 0;
+  max-width: 55%;
+  margin-left: 0.65rem;
+  overflow: hidden;
   color: #8291ac;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #terminal {
