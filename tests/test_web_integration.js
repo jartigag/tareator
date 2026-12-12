@@ -11,6 +11,7 @@ const appScript = readFileSync(
   "utf8",
 );
 const storageKey = "tareator:web:v1";
+const clearSequence = "\u001b[2J\u001b[H";
 
 function createWebApp(options = {}) {
   const elements = new Map();
@@ -57,7 +58,13 @@ function createWebApp(options = {}) {
     constructor() {
       const io = {
         println: (line) => output.push(String(line)),
-        print: (text) => output.push(String(text)),
+        print: (text) => {
+          if (text === clearSequence) {
+            output.length = 0;
+          } else {
+            output.push(String(text));
+          }
+        },
       };
       terminalIO = io;
       this.io = { push: () => io };
@@ -217,6 +224,12 @@ test("import and export exchange todo.txt", async () => {
   assert.equal(
     state.entries.find((entry) => entry.text === "Tarea terminada").doneDate,
     "2026-12-10",
+  );
+  assert.ok(app.output.some((line) => line.includes("Tarea importada")));
+  assert.ok(
+    app.output.every(
+      (line) => !line.includes("Marcar como hecha esta primera tarea"),
+    ),
   );
   assert.equal(input.value, "");
 

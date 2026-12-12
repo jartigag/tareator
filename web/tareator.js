@@ -374,14 +374,19 @@
     let pendingConfirmation = null;
     let io = null;
 
+    function clearTerminal() {
+      io.print("\x1b[2J\x1b[H");
+    }
+
     function write(lines) {
+      clearTerminal();
       for (const lineText of lines) {
         io.println(lineText);
       }
     }
 
     function prompt() {
-      write(["qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)"]);
+      io.println("qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)");
       io.print(">> ");
     }
 
