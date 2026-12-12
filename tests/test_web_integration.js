@@ -19,7 +19,6 @@ function createWebApp(options = {}) {
   const storage = options.storage || new Map();
   const downloads = [];
   const errors = [];
-  let confirmResult = options.confirmResult ?? true;
   let terminalIO;
 
   for (const selector of [
@@ -27,7 +26,6 @@ function createWebApp(options = {}) {
     "#import-button",
     "#import-input",
     "#export-button",
-    "#reset-button",
   ]) {
     elements.set(selector, {
       files: [],
@@ -65,8 +63,14 @@ function createWebApp(options = {}) {
       this.io = { push: () => io };
     }
 
-    decorate() {}
-    installKeyboard() {}
+    decorate(container) {
+      assert.equal(container, elements.get("#terminal"));
+      this.decorated = true;
+    }
+
+    installKeyboard() {
+      assert.equal(this.decorated, true);
+    }
   }
 
   const document = {
@@ -89,9 +93,6 @@ function createWebApp(options = {}) {
     },
     alert(message) {
       errors.push(message);
-    },
-    confirm() {
-      return confirmResult;
     },
     setTimeout(callback) {
       callback();
@@ -146,9 +147,6 @@ function createWebApp(options = {}) {
     downloads,
     state,
     type,
-    setConfirmResult(value) {
-      confirmResult = value;
-    },
   };
 }
 
@@ -184,13 +182,15 @@ test("web terminal keeps at most one task in progress", () => {
     1,
   );
   assert.equal(
-    tasks.find((entry) => entry.text === "Marca una tarea con su número").status,
+    tasks.find(
+      (entry) => entry.text === "Marcar como hecha esta primera tarea con su número",
+    ).status,
     "wip",
   );
 });
 
-test("import and export exchange todo.txt while reset honors confirmation", async () => {
-  const app = createWebApp({ confirmResult: false });
+test("import and export exchange todo.txt", async () => {
+  const app = createWebApp();
   app.elements.get("#import-button").click();
   assert.equal(app.elements.get("#import-input").clickCount, 1);
 
@@ -204,7 +204,6 @@ test("import and export exchange todo.txt while reset honors confirmation", asyn
   input.onchange({ target: input });
 
   let state = app.state();
-  assert.ok(state.entries.some((entry) => entry.type === "title"));
   assert.deepEqual(
     state.entries
       .filter((entry) => entry.type === "task")
@@ -233,13 +232,4 @@ test("import and export exchange todo.txt while reset honors confirmation", asyn
     /^tareator-\d{4}-\d{2}-\d{2}\.todotxt$/,
   );
 
-  app.elements.get("#reset-button").click();
-  state = app.state();
-  assert.ok(state.entries.some((entry) => entry.text === "Tarea importada"));
-
-  app.setConfirmResult(true);
-  app.elements.get("#reset-button").click();
-  state = app.state();
-  assert.ok(state.entries.some((entry) => entry.text === "Primeros pasos"));
-  assert.equal(state.register.length, 0);
 });

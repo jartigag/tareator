@@ -426,7 +426,7 @@
       const terminal = new htermModule.Terminal();
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
-      //terminal.decorate(terminalContainer);
+      terminal.decorate(terminalContainer);
       terminal.installKeyboard();
       io = terminal.io.push();
       io.onVTKeystroke = onKeystroke;

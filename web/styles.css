@@ -41,7 +41,8 @@ input {
 }
 
 .eyebrow {
-  margin: 0 0 0.35rem;
+  display: inline;
+  margin: 0;
   color: #72a5ff;
   font-size: 0.78rem;
   font-weight: 800;
