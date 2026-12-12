@@ -20,6 +20,12 @@ function createWebApp(options = {}) {
   const storage = options.storage || new Map();
   const downloads = [];
   const errors = [];
+  const clipboardHandlers = new Map();
+  const clipboardTarget = {
+    matches(selector) {
+      return selector === "x-screen";
+    },
+  };
   let terminalIO;
 
   for (const selector of [
@@ -42,7 +48,6 @@ function createWebApp(options = {}) {
       replaceChildren() {},
     });
   }
-
   class FileReader {
     addEventListener(event, handler) {
       this[`on${event}`] = handler;
@@ -83,6 +88,12 @@ function createWebApp(options = {}) {
   const document = {
     querySelector(selector) {
       return elements.get(selector);
+    },
+    getSelection() {
+      return { toString: () => options.selectedText || "" };
+    },
+    addEventListener(event, handler) {
+      clipboardHandlers.set(event, handler);
     },
     createElement(tagName) {
       assert.equal(tagName, "a");
@@ -145,6 +156,17 @@ function createWebApp(options = {}) {
   function state() {
     return JSON.parse(storage.get(storageKey));
   }
+  function dispatchPaste(text, path) {
+    let prevented = false;
+    clipboardHandlers.get("paste")({
+      clipboardData: { getData: () => text },
+      composedPath: () => path,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    return prevented;
+  }
 
   return {
     elements,
@@ -154,6 +176,28 @@ function createWebApp(options = {}) {
     downloads,
     state,
     type,
+    paste(text) {
+      return dispatchPaste(text, [clipboardTarget, elements.get("#terminal")]);
+    },
+    pasteOutsideTerminal(text) {
+      return dispatchPaste(text, [elements.get("#import-input")]);
+    },
+    copy() {
+      const copied = {};
+      let prevented = false;
+      clipboardHandlers.get("copy")({
+        clipboardData: {
+          setData(type, text) {
+            copied[type] = text;
+          },
+        },
+        composedPath: () => [clipboardTarget, elements.get("#terminal")],
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      return { copied, prevented };
+    },
   };
 }
 
@@ -193,6 +237,25 @@ test("web terminal keeps at most one task in progress", () => {
       (entry) => entry.text === "Marcar como hecha esta primera tarea con su número",
     ).status,
     "wip",
+  );
+});
+
+test("web terminal copies selected text and accepts pasted clipboard input", () => {
+  const app = createWebApp({ selectedText: "texto seleccionado" });
+  assert.equal(app.pasteOutsideTerminal("*No agregar esta tarea\r"), false);
+
+  const copyResult = app.copy();
+  assert.equal(copyResult.copied["text/plain"], "texto seleccionado");
+  assert.equal(copyResult.prevented, true);
+
+  assert.equal(app.paste("*Tarea pegada\r\n*Segunda tarea pegada\n"), true);
+
+  const tasks = app.state().entries.filter((entry) => entry.type === "task");
+  assert.deepEqual(
+    tasks
+      .filter((entry) => entry.text.includes("pegada"))
+      .map((entry) => entry.text),
+    ["Tarea pegada", "Segunda tarea pegada"],
   );
 });
 

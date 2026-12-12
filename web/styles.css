@@ -150,6 +150,11 @@ h1 {
   outline: none;
 }
 
+body > x-screen div[role="textbox"] {
+  left: 5px;
+  top: 5px;
+}
+
 #terminal:focus-within {
   box-shadow: inset 0 0 0 1px rgba(114, 165, 255, 0.35);
 }
