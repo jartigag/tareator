@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1020">
+    <title>tareator web</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">tareator</p>
+          <h1>Tu terminal de tareas</h1>
+        </div>
+        <div class="actions" aria-label="Acciones de datos">
+          <button id="import-button" type="button">Importar .todotxt</button>
+          <button id="export-button" type="button">Exportar .todotxt</button>
+          <button id="reset-button" type="button" class="danger">Reiniciar</button>
+          <input id="import-input" type="file" accept=".todotxt,text/plain" hidden>
+        </div>
+      </header>
+
+      <section class="terminal-card" aria-label="La terminal interactiva tareator">
+        <div class="terminal-bar">
+          <span class="terminal-dot terminal-dot-red"></span>
+          <span class="terminal-dot terminal-dot-yellow"></span>
+          <span class="terminal-dot terminal-dot-green"></span>
+          <span class="terminal-title">tareator</span>
+        </div>
+        <div id="terminal" tabindex="0"></div>
+      </section>
+
+      <p class="hint">
+        qué estás haciendo? (<kbd>h</kbd> para mostrar la ayuda, Intro para recargar)
+      </p>
+      <p class="credit">
+        Interfaz de terminal con
+        <a href="https://github.com/chromium/hterm" rel="noreferrer">hterm</a>
+        2.0.2.
+      </p>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.7/require.min.js"></script>
+    <script src="https://unpkg.com/hterm@2.0.2/dist/amd/lib/hterm.amd.js"></script>
+    <script src="tareator.js"></script>
+  </body>
+</html>

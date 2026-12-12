@@ -1,0 +1,534 @@
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "tareator:web:v1";
+  const MARKS = {
+    done: "[x]",
+    wip: "[/]",
+    "to-do": "[ ]",
+  };
+  const DEFAULT_STATE = {
+    entries: [
+      { type: "title", text: "Primeros pasos" },
+      { type: "task", text: "Escribe *una tarea pendiente", status: "to-do" },
+      { type: "task", text: "Marca una tarea con su número", status: "to-do" },
+    ],
+    register: [],
+  };
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function normalizeState(value) {
+    if (!value || !Array.isArray(value.entries) || !Array.isArray(value.register)) {
+      throw new Error("Formato de datos inválido");
+    }
+
+    const entries = value.entries
+      .filter((entry) => entry && typeof entry.text === "string")
+      .map((entry) => {
+        if (entry.type === "title") {
+          return { type: "title", text: entry.text.trim() };
+        }
+        return {
+          type: "task",
+          text: entry.text.trim(),
+          status: Object.hasOwn(MARKS, entry.status) ? entry.status : "to-do",
+          doneDate:
+            entry.status === "done" && /^\d{4}-\d{2}-\d{2}$/.test(entry.doneDate)
+              ? entry.doneDate
+              : "",
+        };
+      })
+      .filter((entry) => entry.text);
+
+    const register = value.register
+      .filter(
+        (row) =>
+          row &&
+          typeof row.timestamp === "string" &&
+          typeof row.action === "string",
+      )
+      .map((row) => ({ timestamp: row.timestamp, action: row.action }));
+
+    return { entries, register };
+  }
+
+  function loadState() {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored ? normalizeState(JSON.parse(stored)) : clone(DEFAULT_STATE);
+    } catch (error) {
+      console.error("No se pudo cargar tareator web", error);
+      return clone(DEFAULT_STATE);
+    }
+  }
+
+  function saveState(state) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function timestampFor(now) {
+    const date = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+    return `${date}T${now.toTimeString().slice(0, 8)}`;
+  }
+
+  function taskSortKey(entry) {
+    if (entry.status === "done") {
+      return `x ${entry.doneDate || timestampFor(new Date()).slice(0, 10)} ${entry.text}`;
+    }
+    if (entry.status === "wip") {
+      return `[/] ${entry.text}`;
+    }
+    return entry.text;
+  }
+
+  function displayedTasks(state) {
+    return state.entries
+      .map((entry) => ({ entry }))
+      .filter(({ entry }) => entry.type === "task")
+      .sort((left, right) => {
+        const leftKey = taskSortKey(left.entry).toLowerCase();
+        const rightKey = taskSortKey(right.entry).toLowerCase();
+        if (leftKey < rightKey) {
+          return -1;
+        }
+        if (leftKey > rightKey) {
+          return 1;
+        }
+        return 0;
+      });
+  }
+
+  function taskList(state) {
+    const tasks = displayedTasks(state);
+    const lines = ["", "[[ TAREATOR: lista web ]]", ""];
+
+    for (const [index, { entry }] of tasks.entries()) {
+      lines.push(`${index}.${MARKS[entry.status]} ${entry.text}`);
+    }
+
+    lines.push("");
+    return lines;
+  }
+
+  function helpText() {
+    return [
+      'la herramienta "tareator" responde interactivamente a lo que escribas. por ejemplo:',
+      "",
+      'lo que acabo de hacer       añade "lo que acabo de hacer" al registro de acciones',
+      "",
+      '*una tarea pendiente        añade "una tarea pendiente" a la lista de tareas',
+      "1                           marca la tarea pendiente 1 como hecha",
+      ".5                          marca la tarea 5 como en progreso (si había otra en progreso, esa vuelve a pendiente)",
+      "",
+      "escribe 'hh' para mostrar la ayuda más detallada.",
+    ];
+  }
+
+  function detailedHelpText() {
+    return [
+      "tareator v3.1, de @jartigag (https://github.com/jartigag/tareator)",
+      "",
+      "-----",
+      "",
+      "el funcionamiento de tareator se basa en una lista de tareas y un registro",
+      "de acciones. en esta versión web, ambos se guardan en este navegador.",
+      "",
+      "las tareas pendientes se añaden con * y se marcan como hechas con su número.",
+      "también puedes marcar una tarea como en progreso con . seguido de su número.",
+      "",
+      "Comandos disponibles: /registro, /clear y /deshacer.",
+      "Los botones Importar y Exportar intercambian la lista en formato .todotxt.",
+      "",
+      ...helpText(),
+    ];
+  }
+
+  function setStatus(state, displayedIndex, status, now) {
+    const tasks = displayedTasks(state);
+    if (!Number.isInteger(displayedIndex) || !tasks[displayedIndex]) {
+      return { lines: ["[!] número inválido"] };
+    }
+
+    const selected = tasks[displayedIndex].entry;
+    if (selected.status === "done") {
+      return {
+        lines: [`[!] '${selected.text}' ya está marcada como hecha`],
+      };
+    }
+
+    if (status === "wip" && selected.status === "wip") {
+      return {
+        lines: [
+          `[!] aunque '${selected.text}' ya estaba marcada como en progreso, se registrará esta acción con la hora actual`,
+          `[/] has marcado '${selected.text}' como en progreso a las ${timeOfDay(now)}`,
+        ],
+        action: `[/] ${selected.text}`,
+      };
+    }
+
+    if (status === "wip") {
+      for (const task of tasks) {
+        if (task.entry.status === "wip") {
+          task.entry.status = "to-do";
+        }
+      }
+    }
+
+    selected.status = status;
+    selected.doneDate = status === "done" ? timestampFor(now).slice(0, 10) : "";
+    return {
+      lines: [
+        ...taskList(state),
+        `${status === "done" ? "[x]" : "[/]"} has marcado '${selected.text}' como ${
+          status === "done" ? "hecha" : "en progreso"
+        } a las ${timeOfDay(now)}`,
+      ],
+      action: `${status === "done" ? "[x]" : "[/]"} ${selected.text}`,
+    };
+  }
+
+  function timeOfDay(now = new Date()) {
+    return now.toTimeString().slice(0, 8);
+  }
+
+  function registerAction(state, action, now) {
+    state.register.push({ timestamp: timestampFor(now), action: `[+] ${action}` });
+    return [
+      ...taskList(state),
+      `[+] has registrado '${action}' a las ${timeOfDay(now)}`,
+    ];
+  }
+
+  function commandResult(state, input, now) {
+    const command = input;
+    if (!command) {
+      return taskList(state);
+    }
+    if (command === "h") {
+      return [
+        ...taskList(state),
+        "qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)",
+        ">> h",
+        ...helpText(),
+      ];
+    }
+    if (command === "hh") {
+      return [
+        ...taskList(state),
+        "qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)",
+        ">> hh",
+        ...detailedHelpText(),
+      ];
+    }
+    if (command.startsWith("*")) {
+      if (!command.slice(1).trim()) {
+        return taskList(state);
+      }
+      state.entries.push({
+        type: "task",
+        text: command.slice(1).trim(),
+        status: "to-do",
+      });
+      return taskList(state);
+    }
+    if (command.startsWith("#") && command.slice(1).trim()) {
+      state.entries.push({ type: "title", text: command.slice(1).trim() });
+      return taskList(state);
+    }
+    if (/^\d+$/.test(command)) {
+      const result = setStatus(state, Number(command), "done", now);
+      if (result.action) {
+        state.register.push({ timestamp: timestampFor(now), action: result.action });
+      }
+      return result.lines;
+    }
+    if (command.startsWith(".")) {
+      if (!/^\.\d+$/.test(command)) {
+        return ["[!] número inválido"];
+      }
+      const result = setStatus(state, Number(command.slice(1)), "wip", now);
+      if (result.action) {
+        state.register.push({ timestamp: timestampFor(now), action: result.action });
+      }
+      return result.lines;
+    }
+    if (command === "/registro") {
+      return state.register.length
+        ? state.register.map((row) => `${row.timestamp},${row.action}`)
+        : [];
+    }
+    if (command === "/clear") {
+      state.entries = state.entries.filter(
+        (entry) => entry.type !== "task" || entry.status !== "done",
+      );
+      return [...taskList(state), "[+] has limpiado las tareas completadas"];
+    }
+    if (command === "/deshacer") {
+      if (!state.register.length) {
+        return [];
+      }
+      const last = state.register[state.register.length - 1];
+      return {
+        pendingConfirmation: {
+          prompt: `última acción:\n${last.timestamp},${last.action}\neliminar esta acción? [S/n]`,
+          confirm: () => {
+            state.register.pop();
+            return ["[+] has eliminado la última acción"];
+          },
+          reject: ["[-] no eliminada"],
+        },
+      };
+    }
+    if (command.length === 1) {
+      return taskList(state);
+    }
+
+    return {
+      pendingConfirmation: {
+        prompt: `registrar acción '${command}'? [S/n]`,
+        confirm: () => registerAction(state, command, now),
+        reject: ["[-] no añadido"],
+      },
+    };
+  }
+
+  function parseTodoTxt(text) {
+    const entries = [];
+
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) {
+        continue;
+      }
+
+      if (line === "[/]" || line.startsWith("[/] ")) {
+        const task = line.slice(3).trim();
+        if (task) {
+          entries.push({ type: "task", text: task, status: "wip" });
+        }
+        continue;
+      }
+
+      if (line.startsWith("x ")) {
+        let task = line.slice(2).trim();
+        let doneDate = "";
+        const dateMatch = task.match(/^(\d{4}-\d{2}-\d{2})\s+/);
+        if (dateMatch) {
+          const parsedDate = new Date(`${dateMatch[1]}T00:00:00Z`);
+          if (
+            !Number.isNaN(parsedDate.getTime()) &&
+            parsedDate.toISOString().slice(0, 10) === dateMatch[1]
+          ) {
+            doneDate = dateMatch[1];
+            task = task.slice(dateMatch[0].length).trim();
+          }
+        }
+        if (task) {
+          entries.push({ type: "task", text: task, status: "done", doneDate });
+        }
+        continue;
+      }
+
+      entries.push({ type: "task", text: line, status: "to-do" });
+    }
+
+    return entries;
+  }
+
+  function todoTxtFor(state) {
+    const today = timestampFor(new Date()).slice(0, 10);
+    const tasks = state.entries
+      .filter((entry) => entry.type === "task")
+      .map((entry) => {
+        if (entry.status === "done") {
+          return `x ${entry.doneDate || today} ${entry.text}`;
+        }
+        if (entry.status === "wip") {
+          return `[/] ${entry.text}`;
+        }
+        return entry.text;
+      })
+      .join("\n");
+    return tasks ? `${tasks}\n` : "";
+  }
+
+  function downloadTodoTxt(state) {
+    const blob = new Blob([todoTxtFor(state)], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `tareator-${timestampFor(new Date()).slice(0, 10)}.todotxt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function escapeTerminalText(text) {
+    return String(text)
+      .replace(/\x1b/g, "")
+      .replace(/[^\t\n\r\x20-\x7e\u00a0-\uffff]/g, "");
+  }
+
+  function createTerminalController() {
+    let state = loadState();
+    let line = "";
+    let pendingConfirmation = null;
+    let io = null;
+
+    function write(lines) {
+      for (const lineText of lines) {
+        io.println(escapeTerminalText(lineText));
+      }
+    }
+
+    function prompt() {
+      write(["qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)"]);
+      io.print(">> ");
+    }
+
+    function applyResult(result) {
+      if (Array.isArray(result)) {
+        write(result);
+      } else if (result.pendingConfirmation) {
+        pendingConfirmation = result.pendingConfirmation;
+        write([result.pendingConfirmation.prompt]);
+      }
+    }
+
+    function execute(input, now) {
+      if (pendingConfirmation) {
+        const answer = input.toLowerCase();
+        if (answer === "" || answer.startsWith("s") || answer.startsWith("y")) {
+          applyResult(pendingConfirmation.confirm());
+          saveState(state);
+        } else {
+          write(pendingConfirmation.reject);
+        }
+        pendingConfirmation = null;
+      } else {
+        applyResult(commandResult(state, input, now));
+        saveState(state);
+      }
+    }
+
+    function onKeystroke(value) {
+      if (value === "\r") {
+        io.println("");
+        execute(line, new Date());
+        line = "";
+        prompt();
+      } else if (value === "\x7f" || value === "\b") {
+        if (line) {
+          line = line.slice(0, -1);
+          io.print("\b\x1b[K");
+        }
+      } else if (value === "\x03") {
+        io.println("^C");
+        line = "";
+        pendingConfirmation = null;
+        prompt();
+      } else if (value.length === 1 && !/[\x00-\x1f]/.test(value)) {
+        line += value;
+        io.print(escapeTerminalText(value));
+      }
+    }
+
+    function initialize(htermModule) {
+      const terminal = new htermModule.Terminal();
+      const terminalContainer = document.querySelector("#terminal");
+      terminalContainer.replaceChildren();
+      terminal.decorate(terminalContainer);
+      terminal.installKeyboard();
+      io = terminal.io.push();
+      io.onVTKeystroke = onKeystroke;
+      io.sendString = io.print;
+      write(taskList(state));
+      prompt();
+    }
+
+    function importFile(file) {
+      if (!file) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.addEventListener("load", () => {
+        try {
+          const importedTasks = parseTodoTxt(String(reader.result));
+          state.entries = [
+            ...state.entries.filter((entry) => entry.type === "title"),
+            ...importedTasks,
+          ];
+          saveState(state);
+          if (io) {
+            write(taskList(state));
+          }
+        } catch (error) {
+          console.error("No se pudo importar tareator web", error);
+          window.alert("[!] no se pudo importar el archivo .todotxt");
+          return;
+        }
+      });
+      reader.addEventListener("error", (error) => {
+        console.error("No se pudo leer el archivo de tareas", error);
+        window.alert("[!] no se pudo leer el archivo de tareas");
+      });
+      reader.readAsText(file);
+    }
+
+    function reset() {
+      const confirmed = window.confirm(
+        "¿Reiniciar tareator web? Se perderán las tareas y acciones actuales.",
+      );
+      if (!confirmed) {
+        return;
+      }
+      state = clone(DEFAULT_STATE);
+      saveState(state);
+      if (io) {
+        write(taskList(state));
+      }
+    }
+
+    return {
+      initialize,
+      importFile,
+      reset,
+      exportState: () => downloadTodoTxt(state),
+    };
+  }
+
+  const controller = createTerminalController();
+
+  document.querySelector("#export-button").addEventListener("click", () => {
+    controller.exportState();
+  });
+  document.querySelector("#import-button").addEventListener("click", () => {
+    document.querySelector("#import-input").click();
+  });
+  document.querySelector("#import-input").addEventListener("change", (event) => {
+    controller.importFile(event.target.files[0]);
+    event.target.value = "";
+  });
+  document.querySelector("#reset-button").addEventListener("click", () => {
+    controller.reset();
+  });
+
+  window.addEventListener("load", () => {
+    require(["hterm/terminal"], (htermTerminal) => {
+      controller.initialize(htermTerminal);
+    }, (error) => {
+      const terminal = document.querySelector("#terminal");
+      terminal.textContent =
+        "No se pudo cargar hterm. Comprueba la conexión y recarga la página.";
+      console.error("No se pudo cargar hterm", error);
+    });
+  });
+}());
