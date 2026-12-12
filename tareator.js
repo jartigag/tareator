@@ -9,9 +9,9 @@
   };
   const DEFAULT_STATE = {
     entries: [
-      { type: "title", text: "Primeros pasos" },
-      { type: "task", text: "Escribe *una tarea pendiente", status: "to-do" },
-      { type: "task", text: "Marca una tarea con su número", status: "to-do" },
+      { type: "task", text: "Marcar como hecha esta primera tarea con su número", status: "to-do" },
+      { type: "task", text: "Terminar esta tarea en progreso", status: "wip" },
+      { type: "task", text: "Abrir terminator web", status: "done" },
     ],
     register: [],
   };
@@ -28,9 +28,6 @@
     const entries = value.entries
       .filter((entry) => entry && typeof entry.text === "string")
       .map((entry) => {
-        if (entry.type === "title") {
-          return { type: "title", text: entry.text.trim() };
-        }
         return {
           type: "task",
           text: entry.text.trim(),
@@ -144,7 +141,7 @@
       "también puedes marcar una tarea como en progreso con . seguido de su número.",
       "",
       "Comandos disponibles: /registro, /clear y /deshacer.",
-      "Los botones Importar y Exportar intercambian la lista en formato .todotxt.",
+      "Los botones Importar y Exportar usan ficheros en formato todo-txt.",
       "",
       ...helpText(),
     ];
@@ -239,7 +236,7 @@
       return taskList(state);
     }
     if (command.startsWith("#") && command.slice(1).trim()) {
-      state.entries.push({ type: "title", text: command.slice(1).trim() });
+      state.entries.push({ type: "project", text: command.slice(1).trim() });
       return taskList(state);
     }
     if (/^\d+$/.test(command)) {
@@ -371,12 +368,6 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  function escapeTerminalText(text) {
-    return String(text)
-      .replace(/\x1b/g, "")
-      .replace(/[^\t\n\r\x20-\x7e\u00a0-\uffff]/g, "");
-  }
-
   function createTerminalController() {
     let state = loadState();
     let line = "";
@@ -385,7 +376,7 @@
 
     function write(lines) {
       for (const lineText of lines) {
-        io.println(escapeTerminalText(lineText));
+        io.println(lineText);
       }
     }
 
@@ -425,19 +416,9 @@
         execute(line, new Date());
         line = "";
         prompt();
-      } else if (value === "\x7f" || value === "\b") {
-        if (line) {
-          line = line.slice(0, -1);
-          io.print("\b\x1b[K");
-        }
-      } else if (value === "\x03") {
-        io.println("^C");
-        line = "";
-        pendingConfirmation = null;
-        prompt();
-      } else if (value.length === 1 && !/[\x00-\x1f]/.test(value)) {
+      } else if (value.length === 1) {
         line += value;
-        io.print(escapeTerminalText(value));
+        io.print(value);
       }
     }
 
@@ -463,7 +444,7 @@
         try {
           const importedTasks = parseTodoTxt(String(reader.result));
           state.entries = [
-            ...state.entries.filter((entry) => entry.type === "title"),
+            ...state.entries.filter((entry) => entry.type === "project"),
             ...importedTasks,
           ];
           saveState(state);
@@ -483,24 +464,9 @@
       reader.readAsText(file);
     }
 
-    function reset() {
-      const confirmed = window.confirm(
-        "¿Reiniciar tareator web? Se perderán las tareas y acciones actuales.",
-      );
-      if (!confirmed) {
-        return;
-      }
-      state = clone(DEFAULT_STATE);
-      saveState(state);
-      if (io) {
-        write(taskList(state));
-      }
-    }
-
     return {
       initialize,
       importFile,
-      reset,
       exportState: () => downloadTodoTxt(state),
     };
   }
@@ -516,9 +482,6 @@
   document.querySelector("#import-input").addEventListener("change", (event) => {
     controller.importFile(event.target.files[0]);
     event.target.value = "";
-  });
-  document.querySelector("#reset-button").addEventListener("click", () => {
-    controller.reset();
   });
 
   window.addEventListener("load", () => {
