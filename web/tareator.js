@@ -436,7 +436,8 @@
     function installClipboardHandlers(terminalContainer) {
       function isTerminalEvent(event) {
         return event.composedPath().some((target) =>
-          target === terminalContainer || target.matches?.("x-screen")
+          target === terminalContainer ||
+          target.matches?.('x-screen, [role="textbox"]')
         );
       }
 
@@ -462,6 +463,28 @@
       }, true);
     }
 
+    async function pasteFromClipboard() {
+      const clipboard = window.navigator?.clipboard;
+      if (!clipboard?.readText) {
+        window.alert(
+          "[!] este navegador no permite leer el portapapeles. Usa Ctrl+V o la opción Pegar del menú.",
+        );
+        return;
+      }
+
+      try {
+        const pastedText = await clipboard.readText();
+        if (pastedText) {
+          onPaste(pastedText);
+        }
+      } catch (error) {
+        console.error("No se pudo leer el portapapeles", error);
+        window.alert(
+          "[!] no se pudo leer el portapapeles. Comprueba los permisos del navegador.",
+        );
+      }
+    }
+
     function initialize(htermModule) {
       const terminal = new htermModule.Terminal();
       const terminalContainer = document.querySelector("#terminal");
@@ -472,6 +495,7 @@
       io = terminal.io.push();
       io.onVTKeystroke = onKeystroke;
       io.sendString = onPaste;
+      document.querySelector("#paste-button").disabled = false;
       write(taskList(state));
       prompt();
     }
@@ -508,6 +532,7 @@
     return {
       initialize,
       importFile,
+      pasteFromClipboard,
       exportState: () => downloadTodoTxt(state),
     };
   }
@@ -517,6 +542,9 @@
   document.querySelector("#export-button").addEventListener("click", () => {
     controller.exportState();
   });
+  document.querySelector("#paste-button").addEventListener("click", () =>
+    controller.pasteFromClipboard()
+  );
   document.querySelector("#import-button").addEventListener("click", () => {
     document.querySelector("#import-input").click();
   });

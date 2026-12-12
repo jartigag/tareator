@@ -23,7 +23,12 @@ function createWebApp(options = {}) {
   const clipboardHandlers = new Map();
   const clipboardTarget = {
     matches(selector) {
-      return selector === "x-screen";
+      return selector.includes("x-screen");
+    },
+  };
+  const textboxTarget = {
+    matches(selector) {
+      return selector.includes('[role="textbox"]');
     },
   };
   let terminalIO;
@@ -33,6 +38,7 @@ function createWebApp(options = {}) {
     "#import-button",
     "#import-input",
     "#export-button",
+    "#paste-button",
   ]) {
     elements.set(selector, {
       files: [],
@@ -43,7 +49,7 @@ function createWebApp(options = {}) {
       },
       click() {
         this.clickCount += 1;
-        this.onclick?.({ target: this });
+        return this.onclick?.({ target: this });
       },
       replaceChildren() {},
     });
@@ -115,6 +121,11 @@ function createWebApp(options = {}) {
     setTimeout(callback) {
       callback();
     },
+    navigator: options.navigator || {
+      clipboard: {
+        readText: async () => options.clipboardText || "",
+      },
+    },
   };
   const context = {
     Blob,
@@ -177,7 +188,7 @@ function createWebApp(options = {}) {
     state,
     type,
     paste(text) {
-      return dispatchPaste(text, [clipboardTarget, elements.get("#terminal")]);
+      return dispatchPaste(text, [textboxTarget, elements.get("#terminal")]);
     },
     pasteOutsideTerminal(text) {
       return dispatchPaste(text, [elements.get("#import-input")]);
@@ -256,6 +267,19 @@ test("web terminal copies selected text and accepts pasted clipboard input", () 
       .filter((entry) => entry.text.includes("pegada"))
       .map((entry) => entry.text),
     ["Tarea pegada", "Segunda tarea pegada"],
+  );
+});
+
+test("web terminal paste button reads and inserts clipboard text", async () => {
+  const app = createWebApp({ clipboardText: "*Pegada con el botón\r\n" });
+  const pasteButton = app.elements.get("#paste-button");
+  assert.equal(pasteButton.disabled, false);
+  await pasteButton.click();
+
+  assert.ok(
+    app.state().entries.some(
+      (entry) => entry.text === "Pegada con el botón" && entry.type === "task",
+    ),
   );
 });
 
