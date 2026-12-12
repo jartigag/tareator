@@ -136,7 +136,7 @@ h1 {
 }
 
 .terminal-paste {
-  margin-left: auto;
+  margin-left: 0.1rem;
   border: 1px solid #31415f;
   border-radius: 0.45rem;
   padding: 0.3rem 0.55rem;
@@ -159,7 +159,7 @@ h1 {
 .terminal-title {
   min-width: 0;
   max-width: 55%;
-  margin-left: 0.65rem;
+  margin-left: auto;
   overflow: hidden;
   color: #8291ac;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
