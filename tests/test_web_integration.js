@@ -17,6 +17,7 @@ function createWebApp(options = {}) {
   const elements = new Map();
   const listeners = new Map();
   const output = [];
+  const printed = [];
   const storage = options.storage || new Map();
   const downloads = [];
   const errors = [];
@@ -113,6 +114,7 @@ function createWebApp(options = {}) {
       const io = {
         println: (line) => output.push(String(line)),
         print: (text) => {
+          printed.push(String(text));
           if (text === clearSequence) {
             output.length = 0;
           } else {
@@ -222,6 +224,9 @@ function createWebApp(options = {}) {
       terminalIO.onVTKeystroke(character);
     }
   }
+  function press(key) {
+    terminalIO.onVTKeystroke(key);
+  }
   function state() {
     return JSON.parse(storage.get(storageKey));
   }
@@ -241,10 +246,12 @@ function createWebApp(options = {}) {
     elements,
     errors,
     output,
+    printed,
     storage,
     downloads,
     state,
     type,
+    press,
     paste(text) {
       return dispatchPaste(text, [textboxTarget, elements.get("#terminal")]);
     },
@@ -336,6 +343,25 @@ test("web terminal keeps at most one task in progress", () => {
     ).status,
     "wip",
   );
+});
+
+test("web terminal backspace removes the last character from the command", () => {
+  const app = createWebApp();
+  app.type("*Escribir tarea equivocadax");
+  app.press("\x7f");
+  app.type("\r");
+
+  assert.ok(
+    app.state().entries.some(
+      (entry) => entry.type === "task" && entry.text === "Escribir tarea equivocada",
+    ),
+  );
+  assert.ok(
+    !app.state().entries.some(
+      (entry) => entry.type === "task" && entry.text === "Escribir tarea equivocadax",
+    ),
+  );
+  assert.ok(app.printed.includes("\b \b"));
 });
 
 test("web terminal copies selected text and accepts pasted clipboard input", () => {

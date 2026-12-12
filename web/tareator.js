@@ -421,6 +421,11 @@
         execute(line, new Date());
         line = "";
         prompt();
+      } else if (value === "\x7f" || value === "\b") {
+        if (line.length > 0) {
+          line = Array.from(line).slice(0, -1).join("");
+          io.print("\b \b");
+        }
       } else if (value.length === 1) {
         line += value;
         io.print(value);
