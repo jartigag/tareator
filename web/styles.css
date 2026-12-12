@@ -11,10 +11,17 @@
   box-sizing: border-box;
 }
 
+html {
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   min-width: 320px;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   margin: 0;
+  overflow: hidden;
   background:
     radial-gradient(circle at 20% 0%, rgba(55, 91, 255, 0.18), transparent 36rem),
     radial-gradient(circle at 90% 100%, rgba(0, 210, 160, 0.1), transparent 30rem),
@@ -27,13 +34,18 @@ input {
 }
 
 .app-shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
   width: min(1100px, calc(100% - 2rem));
   margin: 0 auto;
-  padding: 2.5rem 0 1.5rem;
+  padding: clamp(0.5rem, 4vh, 2.5rem) 0 clamp(0.5rem, 2vh, 1.5rem);
 }
 
 .app-header {
   display: flex;
+  flex: 0 0 auto;
   align-items: end;
   justify-content: space-between;
   gap: 1.5rem;
@@ -83,8 +95,11 @@ h1 {
 }
 
 .terminal-card {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
   overflow: hidden;
-  min-height: 590px;
   border: 1px solid #26344f;
   border-radius: 0.85rem;
   background: #090d16;
@@ -93,6 +108,7 @@ h1 {
 
 .terminal-bar {
   display: flex;
+  flex: 0 0 2.6rem;
   align-items: center;
   height: 2.6rem;
   border-bottom: 1px solid #26344f;
@@ -128,8 +144,9 @@ h1 {
 
 #terminal {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  height: 550px;
   outline: none;
 }
 
@@ -139,6 +156,7 @@ h1 {
 
 .hint,
 .credit {
+  flex: 0 0 auto;
   color: #8796b1;
   font-size: 0.83rem;
   text-align: center;
@@ -169,23 +187,21 @@ kbd {
 @media (max-width: 700px) {
   .app-shell {
     width: min(100% - 1rem, 1100px);
-    padding-top: 1rem;
+    padding: clamp(0.5rem, 2vh, 1rem) 0 0.5rem;
   }
 
   .app-header {
     align-items: start;
     flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
   }
 
   .actions {
     justify-content: flex-start;
   }
 
-  .terminal-card {
-    min-height: 510px;
-  }
-
-  #terminal {
-    height: 470px;
+  .hint {
+    margin-top: 0.6rem;
   }
 }
