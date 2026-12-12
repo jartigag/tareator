@@ -21,6 +21,8 @@ function createWebApp(options = {}) {
   const downloads = [];
   const errors = [];
   const clipboardHandlers = new Map();
+  const frameClipboardHandlers = new Map();
+  const textboxStyles = new Map();
   const clipboardTarget = {
     matches(selector) {
       return selector.includes("x-screen");
@@ -32,6 +34,46 @@ function createWebApp(options = {}) {
     },
   };
   let terminalIO;
+
+  const textbox = {
+    style: {
+      setProperty(name, value, priority) {
+        textboxStyles.set(name, { value, priority });
+      },
+    },
+  };
+  const frameDocument = {
+    documentElement: {},
+    addEventListener(event, handler) {
+      frameClipboardHandlers.set(event, handler);
+    },
+    getSelection() {
+      return { toString: () => options.frameSelectedText || "" };
+    },
+    querySelectorAll(selector) {
+      return selector === 'div[role="textbox"]' ? [textbox] : [];
+    },
+  };
+  const frame = {
+    contentDocument: frameDocument,
+    addEventListener() {},
+  };
+  const terminalElement = {
+    files: [],
+    value: "",
+    clickCount: 0,
+    addEventListener(event, handler) {
+      this[`on${event}`] = handler;
+    },
+    click() {
+      this.clickCount += 1;
+      return this.onclick?.({ target: this });
+    },
+    querySelectorAll(selector) {
+      return selector === "iframe" ? [frame] : [];
+    },
+    replaceChildren() {},
+  };
 
   for (const selector of [
     "#terminal",
@@ -54,6 +96,7 @@ function createWebApp(options = {}) {
       replaceChildren() {},
     });
   }
+  elements.set("#terminal", terminalElement);
   class FileReader {
     addEventListener(event, handler) {
       this[`on${event}`] = handler;
@@ -91,9 +134,22 @@ function createWebApp(options = {}) {
     }
   }
 
+  const mutationObservers = [];
+  class MutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+      mutationObservers.push(this);
+    }
+
+    observe() {}
+  }
+
   const document = {
     querySelector(selector) {
       return elements.get(selector);
+    },
+    querySelectorAll() {
+      return [];
     },
     getSelection() {
       return { toString: () => options.selectedText || "" };
@@ -110,6 +166,7 @@ function createWebApp(options = {}) {
       };
       return link;
     },
+    documentElement: {},
   };
   const window = {
     addEventListener(event, handler) {
@@ -131,6 +188,7 @@ function createWebApp(options = {}) {
     Blob,
     Date,
     FileReader,
+    MutationObserver,
     URL: {
       createObjectURL(blob) {
         downloads.push({ blob });
@@ -193,6 +251,35 @@ function createWebApp(options = {}) {
     pasteOutsideTerminal(text) {
       return dispatchPaste(text, [elements.get("#import-input")]);
     },
+    pasteFromFrame(text) {
+      let prevented = false;
+      frameClipboardHandlers.get("paste")({
+        clipboardData: { getData: () => text },
+        composedPath: () => [textboxTarget],
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      return prevented;
+    },
+    copyFromFrame() {
+      const copied = {};
+      let prevented = false;
+      frameClipboardHandlers.get("copy")({
+        clipboardData: {
+          setData(type, text) {
+            copied[type] = text;
+          },
+        },
+        composedPath: () => [textboxTarget],
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      return { copied, prevented };
+    },
+    textboxStyles,
+    mutationObservers,
     copy() {
       const copied = {};
       let prevented = false;
@@ -268,6 +355,29 @@ test("web terminal copies selected text and accepts pasted clipboard input", () 
       .map((entry) => entry.text),
     ["Tarea pegada", "Segunda tarea pegada"],
   );
+});
+
+test("web terminal handles clipboard events and textbox position inside hterm iframe", () => {
+  const app = createWebApp({ frameSelectedText: "selección en iframe" });
+
+  assert.deepEqual(app.textboxStyles.get("left"), {
+    value: "5px",
+    priority: "important",
+  });
+  assert.deepEqual(app.textboxStyles.get("top"), {
+    value: "5px",
+    priority: "important",
+  });
+
+  assert.equal(app.pasteFromFrame("*Pegada desde el iframe\r"), true);
+  assert.ok(
+    app.state().entries.some(
+      (entry) => entry.text === "Pegada desde el iframe" && entry.type === "task",
+    ),
+  );
+  const copyResult = app.copyFromFrame();
+  assert.equal(copyResult.copied["text/plain"], "selección en iframe");
+  assert.equal(copyResult.prevented, true);
 });
 
 test("web terminal paste button reads and inserts clipboard text", async () => {
