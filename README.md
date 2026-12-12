@@ -78,3 +78,9 @@ python -m http.server -d web/
 Después abre la dirección local que muestra el servidor. Las tareas se
 conservan en `localStorage` y se pueden importar/exportar como archivos
 `.todotxt`.
+
+Las pruebas de integración de la interfaz web se ejecutan con Node.js:
+
+```bash
+node --test tests/test_web_integration.js
+```
