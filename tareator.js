@@ -427,15 +427,51 @@
       }
     }
 
+    function onPaste(value) {
+      for (const character of value.replace(/\r\n?/g, "\n")) {
+        onKeystroke(character === "\n" ? "\r" : character);
+      }
+    }
+
+    function installClipboardHandlers(terminalContainer) {
+      function isTerminalEvent(event) {
+        return event.composedPath().some((target) =>
+          target === terminalContainer || target.matches?.("x-screen")
+        );
+      }
+
+      document.addEventListener("copy", (event) => {
+        if (!isTerminalEvent(event)) {
+          return;
+        }
+        const selectedText = document.getSelection().toString();
+        if (selectedText && event.clipboardData) {
+          event.clipboardData.setData("text/plain", selectedText);
+          event.preventDefault();
+        }
+      }, true);
+      document.addEventListener("paste", (event) => {
+        if (!isTerminalEvent(event)) {
+          return;
+        }
+        const pastedText = event.clipboardData?.getData("text/plain");
+        if (pastedText) {
+          event.preventDefault();
+          onPaste(pastedText);
+        }
+      }, true);
+    }
+
     function initialize(htermModule) {
       const terminal = new htermModule.Terminal();
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
       terminal.installKeyboard();
+      installClipboardHandlers(terminalContainer);
       io = terminal.io.push();
       io.onVTKeystroke = onKeystroke;
-      io.sendString = io.print;
+      io.sendString = onPaste;
       write(taskList(state));
       prompt();
     }
