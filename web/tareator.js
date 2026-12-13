@@ -137,11 +137,8 @@
       "el funcionamiento de tareator se basa en una lista de tareas y un registro",
       "de acciones. en esta versión web, ambos se guardan en este navegador.",
       "",
-      "las tareas pendientes se añaden con * y se marcan como hechas con su número.",
-      "también puedes marcar una tarea como en progreso con . seguido de su número.",
-      "",
-      "Comandos disponibles: /registro, /clear y /deshacer.",
-      "Los botones Importar y Exportar usan ficheros en formato todo-txt.",
+      "comandos disponibles: /registro, /clear y /deshacer.",
+      "los botones Importar y Exportar usan ficheros en formato todo-txt.",
       "",
       ...helpText(),
     ];
