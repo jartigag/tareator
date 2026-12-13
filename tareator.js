@@ -208,7 +208,9 @@
     if (command === "h") {
       return [
         ...taskList(state),
-        "qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)",
+        "qué estás haciendo?",
+        "('h' para mostrar la ayuda",
+        "Intro para recargar)",
         ">> h",
         ...helpText(),
       ];
@@ -216,7 +218,9 @@
     if (command === "hh") {
       return [
         ...taskList(state),
-        "qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)",
+        "qué estás haciendo?",
+        "('h' para mostrar la ayuda",
+        "Intro para recargar)",
         ">> hh",
         ...detailedHelpText(),
       ];
@@ -365,12 +369,119 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
+  function lockTerminalRowHeight(targetDocument) {
+    if (!targetDocument || targetDocument.getElementById("hterm-fixed-row-style")) {
+      return;
+    }
+
+    const style = targetDocument.createElement("style");
+    style.id = "hterm-fixed-row-style";
+    style.textContent = `
+      x-row {
+        display: block !important;
+        height: var(--hterm-row-height, 1.2em) !important;
+        min-height: var(--hterm-row-height, 1.2em) !important;
+        max-height: var(--hterm-row-height, 1.2em) !important;
+        line-height: var(--hterm-row-height, 1.2em) !important;
+        overflow: hidden !important;
+      }
+      x-row span {
+        line-height: inherit !important;
+        vertical-align: top !important;
+      }
+    `;
+    (targetDocument.head || targetDocument.documentElement).appendChild(style);
+  }
+
+
   function createTerminalController() {
     let state = loadState();
     let line = "";
     let pendingConfirmation = null;
     let io = null;
     let terminal = null;
+    let taskMenuOpen = false;
+    const taskMenu = document.querySelector("#task-menu");
+    const taskMenuToggle = document.querySelector("#task-menu-toggle");
+
+    function syncRowHeight(rowHeight) {
+      const docs = [
+        document,
+        ...Array.from(document.querySelectorAll("#terminal iframe"))
+          .map((f) => f.contentDocument)
+          .filter(Boolean),
+      ];
+
+      for (const doc of docs) {
+        lockTerminalRowHeight(doc);
+        doc.documentElement.style.setProperty("--hterm-row-height", `${rowHeight}px`);
+      }
+    }
+
+    function renderTaskMenu(lines) {
+      if (!lines.includes("[[ TAREATOR: lista web ]]")) {
+        taskMenuOpen = false;
+        taskMenu.hidden = true;
+        taskMenuToggle.disabled = true;
+        taskMenuToggle.setAttribute("aria-expanded", "false");
+        return;
+      }
+
+      const tasks = displayedTasks(state);
+      const characterSize = terminal.characterSize || {};
+      const fontSize = Number.parseFloat(
+        getComputedStyle(document.querySelector("#terminal")).fontSize,
+      ) || 15;
+      const rowHeight = Number(characterSize.height) || fontSize * 1.2;
+      syncRowHeight(rowHeight);
+      const characterWidth = Number(characterSize.width) || fontSize * 0.6;
+      const prefixColumns = String(Math.max(tasks.length - 1, 0)).length + 4;
+      const taskRowsStart = 3;
+
+      taskMenu.style.top = "0";
+      taskMenu.style.marginTop = `${taskRowsStart * rowHeight}px`;
+      taskMenu.style.width = `${prefixColumns * characterWidth}px`;
+      taskMenu.style.height = `${tasks.length * rowHeight}px`;
+      taskMenu.replaceChildren();
+
+      for (const [index, { entry }] of tasks.entries()) {
+        if (entry.status === "done") {
+          continue;
+        }
+
+        const label = document.createElement("label");
+        label.style.top = `${index * rowHeight}px`;
+        label.style.height = `${rowHeight}px`;
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "task-menu-selection";
+        radio.value = String(index);
+        radio.checked = entry.status === "wip";
+        radio.style.colorScheme = "light";
+        radio.setAttribute("aria-label", `Tarea ${index}: ${entry.text}`);
+        radio.addEventListener("change", () => selectTask(index));
+        radio.addEventListener("click", () => {
+          if (entry.status === "wip") {
+            selectTask(index, true);
+          }
+        });
+
+        label.append(radio);
+        taskMenu.append(label);
+      }
+
+      taskMenuToggle.disabled = false;
+      taskMenu.hidden = !taskMenuOpen;
+    }
+    function selectTask(index, markDone=false) {
+      if (!io) {
+        return;
+      }
+
+      onPaste(`${markDone ? "" : "."}${index}\n`);
+      document.querySelector("#terminal").focus({ preventScroll: true });
+    }
 
     function clearTerminal() {
       io.print("\x1b[2J\x1b[H");
@@ -393,10 +504,11 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
+      renderTaskMenu(lines);
     }
 
     function prompt() {
-      const promptText = "qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)";
+      const promptText = "qué estás haciendo?\r\n('h' para mostrar la ayuda,\r\nIntro para recargar)";
       ensureTerminalWidth(promptText);
       io.println(promptText);
       ensureTerminalWidth(">> ");
@@ -426,6 +538,15 @@
         applyResult(commandResult(state, input, now));
         saveState(state);
       }
+    }
+
+    function toggleTaskMenu() {
+      if (taskMenuToggle.disabled) {
+        return;
+      }
+      taskMenuOpen = !taskMenuOpen;
+      taskMenu.hidden = !taskMenuOpen;
+      taskMenuToggle.setAttribute("aria-expanded", String(taskMenuOpen));
     }
 
     function onKeystroke(value) {
@@ -501,6 +622,7 @@ function installClipboardHandlers(terminalContainer) {
     if (!targetDocument) {
       return;
     }
+    lockTerminalRowHeight(targetDocument);
     const alreadyObserved = observedDocuments.has(targetDocument);
     if (!alreadyObserved) {
       observedDocuments.add(targetDocument);
@@ -656,6 +778,7 @@ function installClipboardHandlers(terminalContainer) {
       initialize,
       importFile,
       pasteFromClipboard,
+      toggleTaskMenu,
       exportState: () => downloadTodoTxt(state),
     };
   }
@@ -667,6 +790,9 @@ function installClipboardHandlers(terminalContainer) {
   });
   document.querySelector("#paste-button").addEventListener("click", () =>
     controller.pasteFromClipboard()
+  );
+  document.querySelector("#task-menu-toggle").addEventListener("click", () =>
+    controller.toggleTaskMenu()
   );
   document.querySelector("#import-button").addEventListener("click", () => {
     document.querySelector("#import-input").click();
