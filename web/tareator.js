@@ -394,7 +394,8 @@
       const prefixColumns = String(Math.max(tasks.length - 1, 0)).length + 4;
       const taskRowsStart = 3;
 
-      taskMenu.style.top = `${taskRowsStart * rowHeight}px`;
+      taskMenu.style.top = "0";
+      taskMenu.style.marginTop = `${taskRowsStart * rowHeight}px`;
       taskMenu.style.width = `${prefixColumns * characterWidth}px`;
       taskMenu.style.height = `${tasks.length * rowHeight}px`;
       taskMenu.replaceChildren();
@@ -406,6 +407,7 @@
 
         const label = document.createElement("label");
         label.style.top = `${index * rowHeight}px`;
+        label.style.height = `${rowHeight}px`;
 
         const radio = document.createElement("input");
         radio.type = "radio";

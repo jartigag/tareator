@@ -67,6 +67,9 @@ function createWebApp(options = {}) {
     files: [],
     value: "",
     clickCount: 0,
+    focus() {
+      this.focused = true;
+    },
     addEventListener(event, handler) {
       this[`on${event}`] = handler;
     },
@@ -86,11 +89,17 @@ function createWebApp(options = {}) {
     "#import-input",
     "#export-button",
     "#paste-button",
+    "#task-menu-toggle",
+    "#task-menu",
   ]) {
-    elements.set(selector, {
+    const element = {
       files: [],
       value: "",
       clickCount: 0,
+      style: {},
+      children: [],
+      attributes: {},
+      hidden: selector === "#task-menu",
       addEventListener(event, handler) {
         this[`on${event}`] = handler;
       },
@@ -98,8 +107,20 @@ function createWebApp(options = {}) {
         this.clickCount += 1;
         return this.onclick?.({ target: this });
       },
-      replaceChildren() {},
-    });
+      replaceChildren(...children) {
+        this.children = children;
+      },
+      append(child) {
+        this.children.push(child);
+      },
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
+      dispatch(event) {
+        this[`on${event}`]?.({ target: this });
+      },
+    };
+    elements.set(selector, element);
   }
   elements.set("#terminal", terminalElement);
   class FileReader {
@@ -116,6 +137,7 @@ function createWebApp(options = {}) {
   class Terminal {
     constructor() {
       this.screenSize = { width: 80 };
+      this.characterSize = { width: 10, height: 20 };
       const io = {
         println: (line) => output.push(String(line)),
         print: (text) => {
@@ -135,6 +157,8 @@ function createWebApp(options = {}) {
       this.screenSize.width = width;
       terminalWidths.push(width);
     }
+
+    setCursorColor() {}
 
     decorate(container) {
       assert.equal(container, elements.get("#terminal"));
@@ -170,7 +194,25 @@ function createWebApp(options = {}) {
       clipboardHandlers.set(event, handler);
     },
     createElement(tagName) {
-      assert.equal(tagName, "a");
+      if (tagName !== "a") {
+        return {
+          style: {},
+          children: [],
+          attributes: {},
+          addEventListener(event, handler) {
+            this[`on${event}`] = handler;
+          },
+          append(child) {
+            this.children.push(child);
+          },
+          setAttribute(name, value) {
+            this.attributes[name] = value;
+          },
+          dispatch(event) {
+            this[`on${event}`]?.({ target: this });
+          },
+        };
+      }
       const link = {
         click() {
           downloads.push({ href: this.href, filename: this.download });
@@ -212,6 +254,9 @@ function createWebApp(options = {}) {
       error: (...args) => errors.push(args),
     },
     document,
+    getComputedStyle() {
+      return { fontSize: "15px" };
+    },
     localStorage: {
       getItem(key) {
         return storage.get(key) ?? null;
@@ -354,6 +399,43 @@ test("web terminal keeps at most one task in progress", () => {
     ).status,
     "wip",
   );
+});
+
+test("mobile task menu aligns pending tasks and sends the selected task command", () => {
+  const app = createWebApp();
+  const menu = app.elements.get("#task-menu");
+  const toggle = app.elements.get("#task-menu-toggle");
+
+  assert.equal(toggle.disabled, false);
+  assert.equal(menu.style.marginTop, "60px");
+  assert.deepEqual(
+    menu.children.map((label) => [label.style.top, label.style.height]),
+    [["0px", "20px"], ["20px", "20px"]],
+  );
+  assert.deepEqual(
+    menu.children.map((label) => label.children[0].checked),
+    [true, false],
+  );
+
+  toggle.click();
+  assert.equal(menu.hidden, false);
+  assert.equal(toggle.attributes["aria-expanded"], "true");
+
+  const selectedRadio = menu.children[1].children[0];
+  selectedRadio.checked = true;
+  selectedRadio.dispatch("change");
+
+  assert.equal(
+    app.state().entries.find(
+      (entry) => entry.text === "Marcar como hecha esta primera tarea con su número",
+    ).status,
+    "wip",
+  );
+  assert.deepEqual(
+    menu.children.map((label) => label.children[0].checked),
+    [true, false],
+  );
+  assert.equal(app.elements.get("#terminal").focused, true);
 });
 
 test("web terminal widens to keep long task lines on one row", () => {
