@@ -18,6 +18,7 @@ function createWebApp(options = {}) {
   const listeners = new Map();
   const output = [];
   const printed = [];
+  const terminalWidths = [];
   const storage = options.storage || new Map();
   const downloads = [];
   const errors = [];
@@ -45,6 +46,9 @@ function createWebApp(options = {}) {
   };
   const frameDocument = {
     documentElement: {},
+    querySelector(selector) {
+      return selector === '[role="textbox"] div' ? textbox : null;
+    },
     addEventListener(event, handler) {
       frameClipboardHandlers.set(event, handler);
     },
@@ -111,6 +115,7 @@ function createWebApp(options = {}) {
 
   class Terminal {
     constructor() {
+      this.screenSize = { width: 80 };
       const io = {
         println: (line) => output.push(String(line)),
         print: (text) => {
@@ -124,6 +129,11 @@ function createWebApp(options = {}) {
       };
       terminalIO = io;
       this.io = { push: () => io };
+    }
+
+    setWidth(width) {
+      this.screenSize.width = width;
+      terminalWidths.push(width);
     }
 
     decorate(container) {
@@ -247,6 +257,7 @@ function createWebApp(options = {}) {
     errors,
     output,
     printed,
+    terminalWidths,
     storage,
     downloads,
     state,
@@ -343,6 +354,16 @@ test("web terminal keeps at most one task in progress", () => {
     ).status,
     "wip",
   );
+});
+
+test("web terminal widens to keep long task lines on one row", () => {
+  const app = createWebApp();
+  const task = "Tarea con una descripción muy larga ".repeat(5);
+  app.type(`*${task}\r`);
+
+  const taskLine = app.output.find((line) => line.includes(task.trim()));
+  assert.ok(taskLine);
+  assert.ok(Math.max(...app.terminalWidths) >= taskLine.length + 1);
 });
 
 test("web terminal backspace removes the last character from the command", () => {
