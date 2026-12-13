@@ -107,6 +107,7 @@ h1 {
 }
 
 .terminal-viewport {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
@@ -165,8 +166,6 @@ h1 {
   opacity: 0.55;
 }
 
-<<<<<<< HEAD:web/styles.css
-=======
 .task-menu-hint {
   display: none;
   padding: 0 0.4rem;
@@ -197,9 +196,12 @@ h1 {
   position: absolute;
   z-index: 2;
   left: 0;
+  box-sizing: content-box;
+  padding: 0 2px;
   overflow: hidden;
   border-right: 1px solid rgba(114, 165, 255, 0.4);
-  background: rgba(9, 13, 22, 0.96);
+  border-top: 1px solid rgba(114, 165, 255, 0.4);
+  background: #18243b;
 }
 
 .task-menu[hidden] {
@@ -237,7 +239,7 @@ h1 {
 
 #terminal {
   position: relative;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-height: 0;
   width: 100%;
   height: 100%;
@@ -282,6 +284,7 @@ kbd {
   .app-shell {
     width: min(100% - 1rem, 1100px);
     padding: clamp(0.5rem, 2vh, 1rem) 0 0.5rem;
+    overflow-y: auto;
   }
 
   .app-header {
@@ -293,6 +296,20 @@ kbd {
 
   .actions {
     justify-content: flex-start;
+  }
+
+  .task-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
+    align-self: flex-start;
+  }
+
+  .task-menu-hint {
+    display: block;
+    margin-top: 0.35rem;
+    line-height: 1.35;
   }
 
   .hint {

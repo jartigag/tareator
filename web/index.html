@@ -11,7 +11,7 @@
     <main class="app-shell">
       <header class="app-header">
         <div>
-          <h1><span class="eyebrow">tareator</span> tu terminal de tareas</h1>
+          <h1><span class="eyebrow">tareator</span> <span class="tagline">tu lista de tareas</span></h1>
         </div>
         <div class="actions" aria-label="Acciones de datos">
           <button id="import-button" type="button">Importar .todotxt</button>
@@ -39,6 +39,13 @@
         </div>
 
         <div class="terminal-viewport">
+          <div
+            id="task-menu"
+            class="task-menu"
+            role="radiogroup"
+            aria-label="Seleccionar tareas mediante botones"
+            hidden
+          ></div>
           <div id="terminal" tabindex="0"></div>
         </div>
 
