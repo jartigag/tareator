@@ -165,6 +165,64 @@ h1 {
   opacity: 0.55;
 }
 
+<<<<<<< HEAD:web/styles.css
+=======
+.task-menu-hint {
+  display: none;
+  padding: 0 0.4rem;
+}
+
+.task-menu-toggle {
+  display: none;
+  border: 1px solid #31415f;
+  border-radius: 0.45rem;
+  padding: 0.3rem 0.55rem;
+  background: #18243b;
+  color: #dbe7ff;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.task-menu-toggle:hover,
+.task-menu-toggle:focus-visible {
+  border-color: #72a5ff;
+}
+
+.task-menu-toggle:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.task-menu {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  overflow: hidden;
+  border-right: 1px solid rgba(114, 165, 255, 0.4);
+  background: rgba(9, 13, 22, 0.96);
+}
+
+.task-menu[hidden] {
+  display: none;
+}
+
+.task-menu label {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 1.2rem;
+  cursor: pointer;
+}
+
+.task-menu input {
+  margin: 0;
+  accent-color: #72a5ff;
+  cursor: pointer;
+}
+
 .terminal-title {
   min-width: 0;
   max-width: 55%;
@@ -195,15 +253,15 @@ h1 {
   flex: 0 0 auto;
   color: #8796b1;
   font-size: 0.83rem;
-  text-align: center;
 }
 
 .hint {
-  margin: 1rem 0 0;
+  text-align: left;
 }
 
 .credit {
   margin: 0.35rem 0 0;
+  text-align: center;
 }
 
 .credit a {
@@ -238,6 +296,7 @@ kbd {
   }
 
   .hint {
-    margin-top: 0.6rem;
+    margin-top: 0.3rem;
+    margin-left: 0.3rem;
   }
 }
