@@ -371,6 +371,66 @@
     let pendingConfirmation = null;
     let io = null;
     let terminal = null;
+    let taskMenuOpen = false;
+    const taskMenu = document.querySelector("#task-menu");
+    const taskMenuToggle = document.querySelector("#task-menu-toggle");
+
+    function renderTaskMenu(lines) {
+      if (!lines.includes("[[ TAREATOR: lista web ]]")) {
+        taskMenuOpen = false;
+        taskMenu.hidden = true;
+        taskMenuToggle.disabled = true;
+        taskMenuToggle.setAttribute("aria-expanded", "false");
+        return;
+      }
+
+      const tasks = displayedTasks(state);
+      const characterSize = terminal.characterSize || {};
+      const fontSize = Number.parseFloat(
+        getComputedStyle(document.querySelector("#terminal")).fontSize,
+      ) || 15;
+      const rowHeight = Number(characterSize.height) || fontSize * 1.2;
+      const characterWidth = Number(characterSize.width) || fontSize * 0.6;
+      const prefixColumns = String(Math.max(tasks.length - 1, 0)).length + 4;
+      const taskRowsStart = 3;
+
+      taskMenu.style.top = `${taskRowsStart * rowHeight}px`;
+      taskMenu.style.width = `${prefixColumns * characterWidth}px`;
+      taskMenu.style.height = `${tasks.length * rowHeight}px`;
+      taskMenu.replaceChildren();
+
+      for (const [index, { entry }] of tasks.entries()) {
+        if (entry.status === "done") {
+          continue;
+        }
+
+        const label = document.createElement("label");
+        label.style.top = `${index * rowHeight}px`;
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "task-menu-selection";
+        radio.value = String(index);
+        radio.checked = entry.status === "wip";
+        radio.setAttribute("aria-label", `Tarea ${index}: ${entry.text}`);
+        radio.addEventListener("change", () => selectTask(index));
+
+        label.append(radio);
+        taskMenu.append(label);
+      }
+
+      taskMenuToggle.disabled = false;
+      taskMenu.hidden = !taskMenuOpen;
+    }
+
+    function selectTask(index) {
+      if (!io) {
+        return;
+      }
+
+      onPaste(`.${index}\n`);
+      document.querySelector("#terminal").focus({ preventScroll: true });
+    }
 
     function clearTerminal() {
       io.print("\x1b[2J\x1b[H");
@@ -393,6 +453,7 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
+      renderTaskMenu(lines);
     }
 
     function prompt() {
@@ -426,6 +487,15 @@
         applyResult(commandResult(state, input, now));
         saveState(state);
       }
+    }
+
+    function toggleTaskMenu() {
+      if (taskMenuToggle.disabled) {
+        return;
+      }
+      taskMenuOpen = !taskMenuOpen;
+      taskMenu.hidden = !taskMenuOpen;
+      taskMenuToggle.setAttribute("aria-expanded", String(taskMenuOpen));
     }
 
     function onKeystroke(value) {
@@ -652,6 +722,7 @@ function installClipboardHandlers(terminalContainer) {
       initialize,
       importFile,
       pasteFromClipboard,
+      toggleTaskMenu,
       exportState: () => downloadTodoTxt(state),
     };
   }
@@ -663,6 +734,9 @@ function installClipboardHandlers(terminalContainer) {
   });
   document.querySelector("#paste-button").addEventListener("click", () =>
     controller.pasteFromClipboard()
+  );
+  document.querySelector("#task-menu-toggle").addEventListener("click", () =>
+    controller.toggleTaskMenu()
   );
   document.querySelector("#import-button").addEventListener("click", () => {
     document.querySelector("#import-input").click();

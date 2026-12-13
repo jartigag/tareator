@@ -32,6 +32,14 @@
             aria-label="Pegar desde el portapapeles"
             disabled
           >Pegar</button>
+          <button
+          id="task-menu-toggle"
+          class="task-menu-toggle"
+          type="button"
+          aria-controls="task-menu"
+          aria-expanded="false"
+          disabled
+          >Tareas</button>
           <a
             class="terminal-title"
             href="https://github.com/jartigag/tareator"
@@ -40,6 +48,13 @@
 
         <div class="terminal-viewport">
           <div id="terminal" tabindex="0"></div>
+          <div
+            id="task-menu"
+            class="task-menu"
+            role="radiogroup"
+            aria-label="Tareas pendientes"
+            hidden
+          ></div>
         </div>
 
       </section>
