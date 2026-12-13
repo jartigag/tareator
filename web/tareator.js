@@ -416,6 +416,11 @@
         radio.checked = entry.status === "wip";
         radio.setAttribute("aria-label", `Tarea ${index}: ${entry.text}`);
         radio.addEventListener("change", () => selectTask(index));
+        radio.addEventListener("click", () => {
+          if (entry.status === "wip") {
+            selectTask(index, true);
+          }
+        });
 
         label.append(radio);
         taskMenu.append(label);
@@ -425,12 +430,12 @@
       taskMenu.hidden = !taskMenuOpen;
     }
 
-    function selectTask(index) {
+    function selectTask(index, markDone = false) {
       if (!io) {
         return;
       }
 
-      onPaste(`.${index}\n`);
+      onPaste(`${markDone ? "" : "."}${index}\n`);
       document.querySelector("#terminal").focus({ preventScroll: true });
     }
 

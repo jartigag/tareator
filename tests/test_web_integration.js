@@ -438,6 +438,31 @@ test("mobile task menu aligns pending tasks and sends the selected task command"
   assert.equal(app.elements.get("#terminal").focused, true);
 });
 
+test("clicking the in-progress task radio marks it done", () => {
+  const app = createWebApp();
+  app.type(".1\r");
+
+  const taskText = "Marcar como hecha esta primera tarea con su número";
+  assert.equal(app.state().entries.find(
+    (entry) => entry.text === taskText,
+  ).status, "wip");
+
+  const selectedRadio = app.elements
+    .get("#task-menu")
+    .children.flatMap((label) => label.children)
+    .find((radio) => radio.checked);
+  selectedRadio.dispatch("click");
+
+  assert.equal(
+    app.state().entries.find((entry) => entry.text === taskText).status,
+    "done",
+  );
+  assert.equal(
+    app.state().register.at(-1).action,
+    `[x] ${taskText}`,
+  );
+});
+
 test("web terminal widens to keep long task lines on one row", () => {
   const app = createWebApp();
   const task = "Tarea con una descripción muy larga ".repeat(5);
