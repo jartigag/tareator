@@ -456,11 +456,12 @@ function installClipboardHandlers(terminalContainer) {
     if (!textarea) {
       return;
     }
-    textarea.removeAttribute("contenteditable");
     if (textarea.tabIndex < 0) {
       textarea.tabIndex = 0;
     }
-    textarea.focus({ preventScroll: true });
+    if (targetDocument.activeElement !== textarea) {
+      textarea.focus({ preventScroll: true });
+    }
   }
 
   function bindMobileKeyboard(targetDocument) {
@@ -469,7 +470,7 @@ function installClipboardHandlers(terminalContainer) {
     }
     observedKeyboardDocuments.add(targetDocument);
 
-    targetDocument.addEventListener("pointerdown", (event) => {
+    targetDocument.addEventListener("click", (event) => {
       const path = event.composedPath?.() || [event.target];
       const hitTerminal = path.some((el) =>
         el === terminalContainer ||
