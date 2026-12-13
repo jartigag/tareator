@@ -67,6 +67,8 @@ incluir tests
 
 ## Versión web
 
+[![](tweb.png)](https://jartigag.github.io/tareator)
+
 La interfaz estática está en [`web/index.html`](web/index.html) y usa
 [hterm](https://github.com/chromium/hterm) para reproducir la terminal en el
 navegador. Abre ese archivo con un servidor HTTP local:
@@ -84,3 +86,5 @@ Las pruebas de integración de la interfaz web se ejecutan con Node.js:
 ```bash
 node --test tests/test_web_integration.js
 ```
+
+Hay una versión funcionando en [https://jartigag.github.io/tareator/](https://jartigag.github.io/tareator/)
