@@ -369,25 +369,29 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  function lockTerminalRowHeight(targetDocument) {
-    if (!targetDocument || targetDocument.getElementById("hterm-fixed-row-style")) {
+  function applyRowStyles(targetDocument) {
+    if (!targetDocument || targetDocument.getElementById("tareator-row-style")) {
       return;
     }
 
     const style = targetDocument.createElement("style");
-    style.id = "hterm-fixed-row-style";
+    style.id = "tareator-row-style";
     style.textContent = `
       x-row {
         display: block !important;
-        height: var(--hterm-row-height, 1.2em) !important;
-        min-height: var(--hterm-row-height, 1.2em) !important;
-        max-height: var(--hterm-row-height, 1.2em) !important;
-        line-height: var(--hterm-row-height, 1.2em) !important;
+        min-height: 1.2em !important;
+        max-height: 1.2em !important;
+        line-height: 1.2em !important;
+        margin-left: 1ch !important;
         overflow: hidden !important;
       }
       x-row span {
         line-height: inherit !important;
         vertical-align: top !important;
+      }
+      .cursor-node {
+        margin-left: 1ch !important;
+        margin-top: 2px !important;
       }
     `;
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
@@ -404,26 +408,18 @@
     const taskMenu = document.querySelector("#task-menu");
     const taskMenuToggle = document.querySelector("#task-menu-toggle");
 
-    function syncRowHeight(rowHeight) {
-      const docs = [
-        document,
-        ...Array.from(document.querySelectorAll("#terminal iframe"))
-          .map((f) => f.contentDocument)
-          .filter(Boolean),
-      ];
-
-      for (const doc of docs) {
-        lockTerminalRowHeight(doc);
-        doc.documentElement.style.setProperty("--hterm-row-height", `${rowHeight}px`);
-      }
-    }
-
     function renderTaskMenu(lines) {
       if (!lines.includes("[[ TAREATOR: lista web ]]")) {
         taskMenuOpen = false;
-        taskMenu.hidden = true;
-        taskMenuToggle.disabled = true;
-        taskMenuToggle.setAttribute("aria-expanded", "false");
+        if (taskMenu) taskMenu.hidden = true;
+        if (taskMenuToggle) {
+          taskMenuToggle.disabled = true;
+          taskMenuToggle.setAttribute("aria-expanded", "false");
+        }
+        return;
+      }
+
+      if (!taskMenu || !taskMenuToggle) {
         return;
       }
 
@@ -433,13 +429,12 @@
         getComputedStyle(document.querySelector("#terminal")).fontSize,
       ) || 15;
       const rowHeight = Number(characterSize.height) || fontSize * 1.2;
-      syncRowHeight(rowHeight);
       const characterWidth = Number(characterSize.width) || fontSize * 0.6;
       const prefixColumns = String(Math.max(tasks.length - 1, 0)).length + 4;
       const taskRowsStart = 3;
 
       taskMenu.style.top = "0";
-      taskMenu.style.marginTop = `${taskRowsStart * rowHeight}px`;
+      taskMenu.style.marginTop = `${taskRowsStart * rowHeight - 3}px`;
       taskMenu.style.width = `${prefixColumns * characterWidth}px`;
       taskMenu.style.height = `${tasks.length * rowHeight}px`;
       taskMenu.replaceChildren();
@@ -474,7 +469,8 @@
       taskMenuToggle.disabled = false;
       taskMenu.hidden = !taskMenuOpen;
     }
-    function selectTask(index, markDone=false) {
+
+    function selectTask(index, markDone = false) {
       if (!io) {
         return;
       }
@@ -508,10 +504,10 @@
     }
 
     function prompt() {
-      const promptText = "qué estás haciendo?\r\n('h' para mostrar la ayuda,\r\nIntro para recargar)";
+      const promptText =
+        "qué estás haciendo?\r\n('h' para mostrar la ayuda,\r\nIntro para recargar)";
       ensureTerminalWidth(promptText);
       io.println(promptText);
-      ensureTerminalWidth(">> ");
       io.print(">> ");
     }
 
@@ -541,11 +537,13 @@
     }
 
     function toggleTaskMenu() {
-      if (taskMenuToggle.disabled) {
+      if (!taskMenuToggle || taskMenuToggle.disabled) {
         return;
       }
       taskMenuOpen = !taskMenuOpen;
-      taskMenu.hidden = !taskMenuOpen;
+      if (taskMenu) {
+        taskMenu.hidden = !taskMenuOpen;
+      }
       taskMenuToggle.setAttribute("aria-expanded", String(taskMenuOpen));
     }
 
@@ -572,128 +570,109 @@
         onKeystroke(character === "\n" ? "\r" : character);
       }
     }
-function installClipboardHandlers(terminalContainer) {
-  const observedDocuments = new WeakSet();
-  const observedDocumentObservers = new WeakSet();
-  const observedFrames = new WeakSet();
-  const observedKeyboardDocuments = new WeakSet();
 
-  function isTerminalEvent(event) {
-    return (event.composedPath?.() || [event.target]).some((target) =>
-      target === terminalContainer ||
-      target.matches?.('x-screen, [role="textbox"]')
-    );
-  }
+    function installClipboardHandlers(terminalContainer) {
+      const observedDocuments = new WeakSet();
+      const observedFrames = new WeakSet();
+      const observedKeyboardDocuments = new WeakSet();
 
-  function focusMobileTextarea(targetDocument) {
-    const screen = targetDocument.querySelector('x-screen[role="textbox"]');
-    const textarea = screen?.querySelector("textarea");
-    if (!textarea) {
-      return;
-    }
-    if (textarea.tabIndex < 0) {
-      textarea.tabIndex = 0;
-    }
-    if (targetDocument.activeElement !== textarea) {
-      textarea.focus({ preventScroll: true });
-    }
-  }
-
-  function bindMobileKeyboard(targetDocument) {
-    if (!targetDocument || observedKeyboardDocuments.has(targetDocument)) {
-      return;
-    }
-    observedKeyboardDocuments.add(targetDocument);
-
-    targetDocument.addEventListener("click", (event) => {
-      const path = event.composedPath?.() || [event.target];
-      const hitTerminal = path.some((el) =>
-        el === terminalContainer ||
-        el?.matches?.('x-screen, [role="textbox"], .cursor-node')
-      );
-
-      if (hitTerminal) {
-        focusMobileTextarea(targetDocument);
+      function isTerminalEvent(event) {
+        return (event.composedPath?.() || [event.target]).some((target) =>
+          target === terminalContainer ||
+          target.matches?.('x-screen, [role="textbox"]')
+        );
       }
-    }, { capture: true });
-  }
 
-  function bindClipboardDocument(targetDocument) {
-    if (!targetDocument) {
-      return;
-    }
-    lockTerminalRowHeight(targetDocument);
-    const alreadyObserved = observedDocuments.has(targetDocument);
-    if (!alreadyObserved) {
-      observedDocuments.add(targetDocument);
-    }
-
-    bindMobileKeyboard(targetDocument);
-
-    if (!alreadyObserved) {
-      targetDocument.addEventListener("copy", (event) => {
-        if (!isTerminalEvent(event)) {
+      function focusMobileTextarea(targetDocument) {
+        const screen = targetDocument.querySelector('x-screen[role="textbox"]');
+        const textarea = screen?.querySelector("textarea");
+        if (!textarea) {
           return;
         }
-        const selectedText = targetDocument.getSelection()?.toString();
-        if (selectedText && event.clipboardData) {
-          event.clipboardData.setData("text/plain", selectedText);
-          event.preventDefault();
-        }
-      }, true);
-      targetDocument.addEventListener("paste", (event) => {
-        if (!isTerminalEvent(event)) {
+        textarea.tabIndex = 0;
+        textarea.focus({ preventScroll: true });
+      }
+
+      function bindMobileKeyboard(targetDocument) {
+        if (!targetDocument || observedKeyboardDocuments.has(targetDocument)) {
           return;
         }
-        const pastedText = event.clipboardData?.getData("text/plain");
-        if (pastedText) {
-          event.preventDefault();
-          onPaste(pastedText);
-        }
-      }, true);
-    }
+        observedKeyboardDocuments.add(targetDocument);
 
-    if (
-      targetDocument.documentElement &&
-      !observedDocumentObservers.has(targetDocument)
-    ) {
-      observedDocumentObservers.add(targetDocument);
-      const observer = new MutationObserver(() => {
-        positionTextboxAndCursor(targetDocument);
-      });
-      observer.observe(targetDocument.documentElement, {
+        targetDocument.addEventListener("pointerdown", (event) => {
+          const path = event.composedPath?.() || [event.target];
+          const hitTerminal = path.some((el) =>
+            el === terminalContainer ||
+            el?.matches?.('x-screen, [role="textbox"], .cursor-node')
+          );
+
+          if (hitTerminal) {
+            focusMobileTextarea(targetDocument);
+          }
+        }, { capture: true });
+      }
+
+      function bindClipboardDocument(targetDocument) {
+        if (!targetDocument) {
+          return;
+        }
+        applyRowStyles(targetDocument);
+        const alreadyObserved = observedDocuments.has(targetDocument);
+        if (!alreadyObserved) {
+          observedDocuments.add(targetDocument);
+        }
+
+        bindMobileKeyboard(targetDocument);
+
+        if (!alreadyObserved) {
+          targetDocument.addEventListener("copy", (event) => {
+            if (!isTerminalEvent(event)) {
+              return;
+            }
+            const selectedText = targetDocument.getSelection()?.toString();
+            if (selectedText && event.clipboardData) {
+              event.clipboardData.setData("text/plain", selectedText);
+              event.preventDefault();
+            }
+          }, true);
+          targetDocument.addEventListener("paste", (event) => {
+            if (!isTerminalEvent(event)) {
+              return;
+            }
+            const pastedText = event.clipboardData?.getData("text/plain");
+            if (pastedText) {
+              event.preventDefault();
+              onPaste(pastedText);
+            }
+          }, true);
+        }
+      }
+
+      function bindTerminalFrames() {
+        const frames = new Set([
+          ...terminalContainer.querySelectorAll("iframe"),
+          ...document.querySelectorAll("iframe"),
+        ]);
+        for (const frame of frames) {
+          if (observedFrames.has(frame)) {
+            continue;
+          }
+          observedFrames.add(frame);
+          frame.addEventListener("load", () => {
+            bindClipboardDocument(frame.contentDocument);
+          });
+          bindClipboardDocument(frame.contentDocument);
+        }
+      }
+
+      bindClipboardDocument(document);
+      bindTerminalFrames();
+      const observer = new MutationObserver(bindTerminalFrames);
+      observer.observe(document.documentElement, {
         childList: true,
         subtree: true,
       });
     }
-  }
-
-  function bindTerminalFrames() {
-    const frames = new Set([
-      ...terminalContainer.querySelectorAll("iframe"),
-      ...document.querySelectorAll("iframe"),
-    ]);
-    for (const frame of frames) {
-      if (observedFrames.has(frame)) {
-        continue;
-      }
-      observedFrames.add(frame);
-      frame.addEventListener("load", () => {
-        bindClipboardDocument(frame.contentDocument);
-      });
-      bindClipboardDocument(frame.contentDocument);
-    }
-  }
-
-  bindClipboardDocument(document);
-  bindTerminalFrames();
-  const observer = new MutationObserver(bindTerminalFrames);
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-  });
-}
-
 
     async function pasteFromClipboard() {
       const clipboard = window.navigator?.clipboard;
@@ -717,24 +696,12 @@ function installClipboardHandlers(terminalContainer) {
       }
     }
 
-  function positionTextboxAndCursor(targetDocument) {
-    const textbox = targetDocument.querySelector('[role="textbox"] div');
-    const cursor  = targetDocument.querySelector(".cursor-node");
-    if ( (cursor) && (!cursor.style.transform.includes("translate(10px, 10px)")) ) {
-        cursor.style.transform = `${cursor.style.transform || ""} translate(10px, 10px)`.trim();
-    }
-    if ( (textbox) && (!textbox.style.transform.includes("translate(10px, 10px)")) ) {
-      textbox.style.transform = `${textbox.style.transform || ""} translate(10px, 10px)`.trim();
-    }
-  }
-
     function initialize(htermModule) {
       terminal = new htermModule.Terminal();
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
       terminal.setCursorColor("rgba(0, 255, 65, 0.5)");
-      positionTextboxAndCursor(document);
       terminal.installKeyboard();
       installClipboardHandlers(terminalContainer);
       io = terminal.io.push();
@@ -791,9 +758,11 @@ function installClipboardHandlers(terminalContainer) {
   document.querySelector("#paste-button").addEventListener("click", () =>
     controller.pasteFromClipboard()
   );
-  document.querySelector("#task-menu-toggle").addEventListener("click", () =>
-    controller.toggleTaskMenu()
-  );
+  if (document.querySelector("#task-menu-toggle")) {
+    document.querySelector("#task-menu-toggle").addEventListener("click", () =>
+      controller.toggleTaskMenu()
+    );
+  }
   document.querySelector("#import-button").addEventListener("click", () => {
     document.querySelector("#import-input").click();
   });
