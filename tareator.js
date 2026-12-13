@@ -456,7 +456,10 @@ function installClipboardHandlers(terminalContainer) {
     if (!textarea) {
       return;
     }
-    textarea.tabIndex = 0;
+    textarea.removeAttribute("contenteditable");
+    if (textarea.tabIndex < 0) {
+      textarea.tabIndex = 0;
+    }
     textarea.focus({ preventScroll: true });
   }
 
