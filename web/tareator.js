@@ -437,103 +437,141 @@
         onKeystroke(character === "\n" ? "\r" : character);
       }
     }
+function installClipboardHandlers(terminalContainer) {
+  const observedDocuments = new WeakSet();
+  const observedDocumentObservers = new WeakSet();
+  const observedFrames = new WeakSet();
+  const observedKeyboardDocuments = new WeakSet();
 
-    function installClipboardHandlers(terminalContainer) {
-      const observedDocuments = new WeakSet();
-      const observedDocumentObservers = new WeakSet();
-      const observedFrames = new WeakSet();
+  function isTerminalEvent(event) {
+    return (event.composedPath?.() || [event.target]).some((target) =>
+      target === terminalContainer ||
+      target.matches?.('x-screen, [role="textbox"]')
+    );
+  }
 
-      function isTerminalEvent(event) {
-        return (event.composedPath?.() || [event.target]).some((target) =>
-          target === terminalContainer ||
-          target.matches?.('x-screen, [role="textbox"]')
-        );
+  function focusMobileTextarea(targetDocument) {
+    const screen = targetDocument.querySelector('x-screen[role="textbox"]');
+    const textarea = screen?.querySelector("textarea");
+    if (!textarea) {
+      return;
+    }
+    textarea.tabIndex = 0;
+    textarea.focus({ preventScroll: true });
+  }
+
+  function bindMobileKeyboard(targetDocument) {
+    if (!targetDocument || observedKeyboardDocuments.has(targetDocument)) {
+      return;
+    }
+    observedKeyboardDocuments.add(targetDocument);
+
+    targetDocument.addEventListener("pointerdown", (event) => {
+      const path = event.composedPath?.() || [event.target];
+      const hitTerminal = path.some((el) =>
+        el === terminalContainer ||
+        el?.matches?.('x-screen, [role="textbox"], .cursor-node')
+      );
+
+      if (hitTerminal) {
+        focusMobileTextarea(targetDocument);
       }
+    }, { capture: true });
+  }
 
-      function positionTextboxAndCursor(targetDocument) {
-        const textbox = targetDocument.querySelector('[role="textbox"] div');
-        textbox.style.setProperty("left", "10px", "important");
-        textbox.style.setProperty("top",  "10px", "important");
-        const cursor = document.querySelector('.cursor-node');
-        cursor.style.transform = `${cursor.style.transform || ''} translateY(10px)`.trim();
-        cursor.style.transform = `${cursor.style.transform || ''} translateX(10px)`.trim();
-        cursor.style.backgroundColor = 'rgba(0, 255, 65, 0.5)';
-        cursor.style.borderColor = '#00ff41';
+  function positionTextboxAndCursor(targetDocument) {
+    const textbox = targetDocument.querySelector('[role="textbox"] div');
+    if (textbox) {
+      textbox.style.setProperty("left", "10px", "important");
+      textbox.style.setProperty("top", "10px", "important");
+    }
+
+    const cursor = targetDocument.querySelector(".cursor-node");
+    if (cursor) {
+      if (!cursor.style.transform.includes("translate(10px, 10px)")) {
+        cursor.style.transform = `${cursor.style.transform || ""} translate(10px, 10px)`.trim();
       }
+      cursor.style.backgroundColor = "rgba(0, 255, 65, 0.5)";
+      cursor.style.borderColor = "#00ff41";
+    }
+  }
 
-      function bindClipboardDocument(targetDocument) {
-        if (!targetDocument) {
+  function bindClipboardDocument(targetDocument) {
+    if (!targetDocument) {
+      return;
+    }
+    const alreadyObserved = observedDocuments.has(targetDocument);
+    if (!alreadyObserved) {
+      observedDocuments.add(targetDocument);
+    }
+
+    bindMobileKeyboard(targetDocument);
+    positionTextboxAndCursor(targetDocument);
+
+    if (!alreadyObserved) {
+      targetDocument.addEventListener("copy", (event) => {
+        if (!isTerminalEvent(event)) {
           return;
         }
-        const alreadyObserved = observedDocuments.has(targetDocument);
-        if (!alreadyObserved) {
-          observedDocuments.add(targetDocument);
+        const selectedText = targetDocument.getSelection()?.toString();
+        if (selectedText && event.clipboardData) {
+          event.clipboardData.setData("text/plain", selectedText);
+          event.preventDefault();
         }
+      }, true);
+      targetDocument.addEventListener("paste", (event) => {
+        if (!isTerminalEvent(event)) {
+          return;
+        }
+        const pastedText = event.clipboardData?.getData("text/plain");
+        if (pastedText) {
+          event.preventDefault();
+          onPaste(pastedText);
+        }
+      }, true);
+    }
+
+    if (
+      targetDocument.documentElement &&
+      !observedDocumentObservers.has(targetDocument)
+    ) {
+      observedDocumentObservers.add(targetDocument);
+      const observer = new MutationObserver(() => {
         positionTextboxAndCursor(targetDocument);
-
-        if (!alreadyObserved) {
-          targetDocument.addEventListener("copy", (event) => {
-            if (!isTerminalEvent(event)) {
-              return;
-            }
-            const selectedText = targetDocument.getSelection()?.toString();
-            if (selectedText && event.clipboardData) {
-              event.clipboardData.setData("text/plain", selectedText);
-              event.preventDefault();
-            }
-          }, true);
-          targetDocument.addEventListener("paste", (event) => {
-            if (!isTerminalEvent(event)) {
-              return;
-            }
-            const pastedText = event.clipboardData?.getData("text/plain");
-            if (pastedText) {
-              event.preventDefault();
-              onPaste(pastedText);
-            }
-          }, true);
-        }
-
-        if (
-          targetDocument.documentElement &&
-          !observedDocumentObservers.has(targetDocument)
-        ) {
-          observedDocumentObservers.add(targetDocument);
-          const observer = new MutationObserver(() => {
-            positionTextboxAndCursor(targetDocument);
-          });
-          observer.observe(targetDocument.documentElement, {
-            childList: true,
-            subtree: true,
-          });
-        }
-      }
-
-      function bindTerminalFrames() {
-        const frames = new Set([
-          ...terminalContainer.querySelectorAll("iframe"),
-          ...document.querySelectorAll("iframe"),
-        ]);
-        for (const frame of frames) {
-          if (observedFrames.has(frame)) {
-            continue;
-          }
-          observedFrames.add(frame);
-          frame.addEventListener("load", () => {
-            bindClipboardDocument(frame.contentDocument);
-          });
-          bindClipboardDocument(frame.contentDocument);
-        }
-      }
-
-      bindClipboardDocument(document);
-      bindTerminalFrames();
-      const observer = new MutationObserver(bindTerminalFrames);
-      observer.observe(document.documentElement, {
+      });
+      observer.observe(targetDocument.documentElement, {
         childList: true,
         subtree: true,
       });
     }
+  }
+
+  function bindTerminalFrames() {
+    const frames = new Set([
+      ...terminalContainer.querySelectorAll("iframe"),
+      ...document.querySelectorAll("iframe"),
+    ]);
+    for (const frame of frames) {
+      if (observedFrames.has(frame)) {
+        continue;
+      }
+      observedFrames.add(frame);
+      frame.addEventListener("load", () => {
+        bindClipboardDocument(frame.contentDocument);
+      });
+      bindClipboardDocument(frame.contentDocument);
+    }
+  }
+
+  bindClipboardDocument(document);
+  bindTerminalFrames();
+  const observer = new MutationObserver(bindTerminalFrames);
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+}
+
 
     async function pasteFromClipboard() {
       const clipboard = window.navigator?.clipboard;
