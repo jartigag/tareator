@@ -496,23 +496,6 @@ function installClipboardHandlers(terminalContainer) {
     }, { capture: true });
   }
 
-  function positionTextboxAndCursor(targetDocument) {
-    const textbox = targetDocument.querySelector('[role="textbox"] div');
-    if (textbox) {
-      textbox.style.setProperty("left", "10px", "important");
-      textbox.style.setProperty("top", "10px", "important");
-    }
-
-    const cursor = targetDocument.querySelector(".cursor-node");
-    if (cursor) {
-      if (!cursor.style.transform.includes("translate(10px, 10px)")) {
-        cursor.style.transform = `${cursor.style.transform || ""} translate(10px, 10px)`.trim();
-      }
-      cursor.style.backgroundColor = "rgba(0, 255, 65, 0.5)";
-      cursor.style.borderColor = "#00ff41";
-    }
-  }
-
   function bindClipboardDocument(targetDocument) {
     if (!targetDocument) {
       return;
@@ -523,7 +506,6 @@ function installClipboardHandlers(terminalContainer) {
     }
 
     bindMobileKeyboard(targetDocument);
-    positionTextboxAndCursor(targetDocument);
 
     if (!alreadyObserved) {
       targetDocument.addEventListener("copy", (event) => {
@@ -612,11 +594,24 @@ function installClipboardHandlers(terminalContainer) {
       }
     }
 
+  function positionTextboxAndCursor(targetDocument) {
+    const textbox = targetDocument.querySelector('[role="textbox"] div');
+    const cursor  = targetDocument.querySelector(".cursor-node");
+    if ( (cursor) && (!cursor.style.transform.includes("translate(10px, 10px)")) ) {
+        cursor.style.transform = `${cursor.style.transform || ""} translate(10px, 10px)`.trim();
+    }
+    if ( (textbox) && (!textbox.style.transform.includes("translate(10px, 10px)")) ) {
+      textbox.style.transform = `${textbox.style.transform || ""} translate(10px, 10px)`.trim();
+    }
+  }
+
     function initialize(htermModule) {
       terminal = new htermModule.Terminal();
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
+      terminal.setCursorColor("rgba(0, 255, 65, 0.5)");
+      positionTextboxAndCursor(document);
       terminal.installKeyboard();
       installClipboardHandlers(terminalContainer);
       io = terminal.io.push();
