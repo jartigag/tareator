@@ -8,7 +8,6 @@ Pretende ser:
 - Modular y extensible
 
 Se ha orientado a que, de su uso cotidiano, se extraigan los datos necesarios para completar automáticamente las entradas de un [time-tracker](https://en.wikipedia.org/wiki/Time-tracking_software).
-
 Además, produce un fichero CSV en el que se registra cuándo se ha realizado cada acción. Sobre él se podrán hacer análisis posteriores con otras herramientas.
 
 Se hace una explicación un poco más desarrollada en [este post](https://jartigag.github.io/blog/tareator).
@@ -16,6 +15,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 # tareator
 
 ## v1.0
+<details>
 
 - [x] Elegir nombre
 
@@ -37,8 +37,11 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ### Funcionalidades extra
 - [x] Deshacer última acción
 - [x] Subtareas
+</details>
 
 ## v2.0
+
+<details>
 
 ### Funcionalidades ocultas
 - [x] Registrar "--{open,close} tareator--"
@@ -51,7 +54,11 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 
 ![](visualization/screenshot.png)
 
+</details>
+
 ## v3.0
+
+<details>
 
 ![](https://github.com/todotxt/todo.txt/raw/master/description.svg)
 
@@ -65,9 +72,13 @@ commitear done.txt al cerrar tareator +v3.2
 incluir tests
 ```
 
+</details>
+
 ## Versión web
 
 [![](tweb.png)](https://jartigag.github.io/tareator)
+
+<details>
 
 La interfaz estática está en [`web/index.html`](web/index.html) y usa
 [hterm](https://github.com/chromium/hterm) para reproducir la terminal en el
@@ -87,4 +98,6 @@ Las pruebas de integración de la interfaz web se ejecutan con Node.js:
 node --test tests/test_web_integration.js
 ```
 
-Hay una versión funcionando en [https://jartigag.github.io/tareator/](https://jartigag.github.io/tareator/)
+</details>
+
+Hay una versión web funcionando en [https://jartigag.github.io/tareator/](https://jartigag.github.io/tareator/)
