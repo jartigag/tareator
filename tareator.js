@@ -373,12 +373,25 @@
     let line = "";
     let pendingConfirmation = null;
     let io = null;
+    let terminal = null;
 
     function clearTerminal() {
       io.print("\x1b[2J\x1b[H");
     }
 
+    function ensureTerminalWidth(text) {
+      const wideCharacters =
+        text.match(/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe6f\uff00-\uff60\uffe0-\uffe6]/g) || [];
+      const requiredWidth = text.length + wideCharacters.length + 1;
+      if (requiredWidth > terminal.screenSize.width) {
+        terminal.setWidth(requiredWidth);
+      }
+    }
+
     function write(lines) {
+      for (const lineText of lines) {
+        ensureTerminalWidth(lineText);
+      }
       clearTerminal();
       for (const lineText of lines) {
         io.println(lineText);
@@ -386,7 +399,10 @@
     }
 
     function prompt() {
-      io.println("qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)");
+      const promptText = "qué estás haciendo? ('h' para mostrar la ayuda, Intro para recargar)";
+      ensureTerminalWidth(promptText);
+      io.println(promptText);
+      ensureTerminalWidth(">> ");
       io.print(">> ");
     }
 
@@ -427,6 +443,7 @@
           io.print("\b \b");
         }
       } else if (value.length === 1) {
+        ensureTerminalWidth(`>> ${line}${value}`);
         line += value;
         io.print(value);
       }
@@ -600,7 +617,7 @@ function installClipboardHandlers(terminalContainer) {
     }
 
     function initialize(htermModule) {
-      const terminal = new htermModule.Terminal();
+      terminal = new htermModule.Terminal();
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
