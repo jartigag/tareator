@@ -450,13 +450,15 @@
         );
       }
 
-      function positionTextboxes(targetDocument) {
-        for (const textbox of targetDocument.querySelectorAll(
-          'div[role="textbox"]',
-        )) {
-          textbox.style.setProperty("left", "5px", "important");
-          textbox.style.setProperty("top", "5px", "important");
-        }
+      function positionTextboxAndCursor(targetDocument) {
+        const textbox = targetDocument.querySelector('[role="textbox"] div');
+        textbox.style.setProperty("left", "10px", "important");
+        textbox.style.setProperty("top",  "10px", "important");
+        const cursor = document.querySelector('.cursor-node');
+        cursor.style.transform = `${cursor.style.transform || ''} translateY(10px)`.trim();
+        cursor.style.transform = `${cursor.style.transform || ''} translateX(10px)`.trim();
+        cursor.style.backgroundColor = 'rgba(0, 255, 65, 0.5)';
+        cursor.style.borderColor = '#00ff41';
       }
 
       function bindClipboardDocument(targetDocument) {
@@ -467,7 +469,7 @@
         if (!alreadyObserved) {
           observedDocuments.add(targetDocument);
         }
-        positionTextboxes(targetDocument);
+        positionTextboxAndCursor(targetDocument);
 
         if (!alreadyObserved) {
           targetDocument.addEventListener("copy", (event) => {
@@ -498,7 +500,7 @@
         ) {
           observedDocumentObservers.add(targetDocument);
           const observer = new MutationObserver(() => {
-            positionTextboxes(targetDocument);
+            positionTextboxAndCursor(targetDocument);
           });
           observer.observe(targetDocument.documentElement, {
             childList: true,
@@ -537,7 +539,7 @@
       const clipboard = window.navigator?.clipboard;
       if (!clipboard?.readText) {
         window.alert(
-          "[!] este navegador no permite leer el portapapeles. Usa Ctrl+V o la opción Pegar del menú.",
+          "[!] este navegador no permite leer el portapapeles. Usa la opción Pegar de la barra.",
         );
         return;
       }
