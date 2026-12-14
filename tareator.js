@@ -14,13 +14,14 @@
   };
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
-  const MARK_COLUMNS = 6; // "[" + emoji (≈4 columnas) + "]"
-  const ROW_HEIGHT_EM = 3; // alto de todas las líneas del terminal (≈45px: fácil de tocar)
-  const EMOJI_EM = 1.8; // tamaño del emoji respecto a la fuente del terminal
-  const GRAY = "\x1b[38;5;242m"; // gris #6c6c6c (letras de las tareas completadas)
+  const MARK_COLUMNS = 5;     // "[" + emoji + "]"
+  const ROW_HEIGHT_EM = 1;
+  const EMOJI_EM = 1;
+  const GRAY = "\x1b[38;5;242m"; // #6c6c6c
   const RESET = "\x1b[0m";
 
-  // Mide la tinta de un texto en un canvas con fuente de 100px: lado visible y centro vertical sobre la línea base
+  // mide la tinta de un texto en un canvas con fuente de 100px:
+  // lado visible y centro vertical sobre la línea base
   function inkBox(text, family) {
     const side = 300;
     const baseline = 200;
@@ -48,7 +49,6 @@
     };
   }
 
-  // 🔘 se escala para que su tamaño visible sea idéntico al de ⚪️
   const EMOJI_SCALE = {
     done: 1,
     wip: inkBox(EMOJI_MARKS["to-do"], EMOJI_FONT).size / inkBox(EMOJI_MARKS.wip, EMOJI_FONT).size || 1,
@@ -153,7 +153,7 @@
 
   function taskList(state) {
     const tasks = displayedTasks(state);
-    const lines = ["", "[[ TAREATOR: lista web ]]", ""];
+    const lines = [""];
 
     for (const [index, { entry }] of tasks.entries()) {
       const row = `${index}.${MARKS[entry.status].padEnd(MARK_COLUMNS)} ${entry.text}`;
@@ -258,9 +258,7 @@
     if (command === "h") {
       return [
         ...taskList(state),
-        "qué estás haciendo?",
-        "('h' para mostrar la ayuda",
-        "Intro para recargar)",
+        "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
         ">> h",
         ...helpText(),
       ];
@@ -268,9 +266,7 @@
     if (command === "hh") {
       return [
         ...taskList(state),
-        "qué estás haciendo?",
-        "('h' para mostrar la ayuda",
-        "Intro para recargar)",
+        "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
         ">> hh",
         ...detailedHelpText(),
       ];
@@ -477,7 +473,7 @@
       for (const [index, { entry }] of displayedTasks(state).entries()) {
         const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
 
-        if (entry.status === "done") {
+        /*if (entry.status === "done") {
           const strike = document.createElement("div");
           strike.className = "task-strike";
           strike.setAttribute("aria-hidden", "true");
@@ -487,8 +483,8 @@
             left: `${markLeft + (MARK_COLUMNS + 1) * characterWidth}px`,
             width: `${columnsOf(entry.text) * characterWidth}px`,
           });
-          taskMenu.append(strike);
-        }
+          taskMarks.append(strike);
+        }*/
 
         if (!marksVisible) {
           continue;
@@ -577,13 +573,12 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
-      listShown = lines.includes("[[ TAREATOR: lista web ]]");
-      renderTaskMenu();
+      listShown = lines;
+      renderTaskOverlay();
     }
 
     function prompt() {
-      const promptText =
-        "qué estás haciendo?\r\n('h' para mostrar la ayuda,\r\nIntro para recargar)";
+      const promptText = "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)";
       ensureTerminalWidth(promptText);
       io.println(promptText);
       io.print(">> ");
