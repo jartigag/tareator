@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -250,9 +250,10 @@ class TimetrackerIntegrationTests(unittest.TestCase):
                 Path("intervals.template").write_text(
                     "09:00-13:30\n", encoding="utf-8"
                 )
+                # hoy: register2echo solo muestra la hora (HH:MM) para acciones de hoy
                 actions = [
                     [
-                        datetime(2026, 12, 8, 10, 7, 0),
+                        datetime.combine(date.today(), time(10, 7)),
                         "Revisar #tareator",
                     ]
                 ]
