@@ -15,6 +15,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 # tareator
 
 ## v1.0
+
 <details>
 
 - [x] Elegir nombre
@@ -68,8 +69,8 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ```todotxt
 x 2026-12-11 trabajar con ambos formatos, prefiriendo todotxt +v3.1
 sustituir /clear por /archivar completadas en done.txt +v3.2
-commitear done.txt al cerrar tareator +v3.2
-incluir tests
+? commitear done.txt al cerrar tareator +v3.2
+x 2026-12-12 incluir tests
 ```
 
 </details>
@@ -79,6 +80,11 @@ incluir tests
 [![](tweb.png)](https://jartigag.github.io/tareator)
 
 <details>
+
+```todotxt
+animaciones css para calls to action en task-buttons-toggle y después en task-mark.emoji-wip
+mover hint1 a una speech-bubble sobre task-buttons-toggle revelada al pulsarlo
+```
 
 La interfaz estática está en [`web/index.html`](web/index.html) y usa
 [hterm](https://github.com/chromium/hterm) para reproducir la terminal en el
