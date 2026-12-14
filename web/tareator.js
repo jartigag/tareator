@@ -12,14 +12,13 @@
     wip: "🔘",
     "to-do": "⚪️",
   };
-  const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
-  const MARK_COLUMNS = 5; // "[" + emoji (≈3 columnas) + "]"
-  const ROW_HEIGHT_EM = 1.8; // alto de todas las líneas del terminal
-  const EMOJI_EM = 1.3; // tamaño del emoji respecto a la fuente del terminal
-  const GRAY = "\x1b[38;5;244m"; // gris #808080 (letras de las tareas completadas)
+  const ROW_LEFT_COLUMNS = 1;
+  const MARK_COLUMNS = 5;
+  const ROW_HEIGHT_EM = 1;
+  const EMOJI_EM = 1;
+  const GRAY = "\x1b[38;5;244m";
   const RESET = "\x1b[0m";
 
-  // Lado visible (en px) de un emoji dibujado en un canvas
   function emojiInkSize(emoji) {
     const side = 200;
     const canvas = document.createElement("canvas");
@@ -43,7 +42,6 @@
     return Math.max(maxX - minX, maxY - minY) + 1;
   }
 
-  // 🔘 se escala para que su tamaño visible sea idéntico al de ⚪️
   const EMOJI_SCALE = {
     done: 1,
     wip: emojiInkSize(EMOJI_MARKS["to-do"]) / emojiInkSize(EMOJI_MARKS.wip) || 1,
@@ -146,7 +144,7 @@
 
   function taskList(state) {
     const tasks = displayedTasks(state);
-    const lines = ["", "[[ TAREATOR: lista web ]]", ""];
+    const lines = [""];
 
     for (const [index, { entry }] of tasks.entries()) {
       const row = `${index}.${MARKS[entry.status].padEnd(MARK_COLUMNS)} ${entry.text}`;
@@ -251,9 +249,7 @@
     if (command === "h") {
       return [
         ...taskList(state),
-        "qué estás haciendo?",
-        "('h' para mostrar la ayuda",
-        "Intro para recargar)",
+        "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
         ">> h",
         ...helpText(),
       ];
@@ -261,9 +257,7 @@
     if (command === "hh") {
       return [
         ...taskList(state),
-        "qué estás haciendo?",
-        "('h' para mostrar la ayuda",
-        "Intro para recargar)",
+        "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
         ">> hh",
         ...detailedHelpText(),
       ];
@@ -451,7 +445,6 @@
     let listShown = false;
     let marksVisible = false;
 
-    // Tacha las tareas completadas; los emojis solo se pintan (y actualizan) mientras están visibles
     function renderTaskOverlay() {
       taskMarks.replaceChildren();
       taskMarksToggle.disabled = !listShown;
@@ -463,13 +456,13 @@
       const rowHeight = port.characterSize.height;
       const characterWidth = port.characterSize.width;
 
-      taskMarks.style.marginTop = `${3 * rowHeight - 2}px`;
+      taskMarks.style.marginTop = `${rowHeight}px`;
       taskMarks.style.fontSize = `${port.getFontSize() || 15}px`;
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
         const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
 
-        if (entry.status === "done") {
+        /*if (entry.status === "done") {
           const strike = document.createElement("div");
           strike.className = "task-strike";
           strike.setAttribute("aria-hidden", "true");
@@ -480,7 +473,7 @@
             width: `${columnsOf(entry.text) * characterWidth}px`,
           });
           taskMarks.append(strike);
-        }
+        }*/
 
         if (!marksVisible) {
           continue;
@@ -565,13 +558,12 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
-      listShown = lines.includes("[[ TAREATOR: lista web ]]");
+      listShown = lines;
       renderTaskOverlay();
     }
 
     function prompt() {
-      const promptText =
-        "qué estás haciendo?\r\n('h' para mostrar la ayuda,\r\nIntro para recargar)";
+      const promptText = "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)";
       ensureTerminalWidth(promptText);
       io.println(promptText);
       io.print(">> ");
