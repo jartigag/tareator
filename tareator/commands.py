@@ -66,17 +66,6 @@ def undo(register_file):
         else:
             print(f"{red('[-]')} no eliminada")
 
-def prompt_commands(commands_list):
-    try:
-        from prompt_toolkit.completion import FuzzyWordCompleter
-        from prompt_toolkit.shortcuts import prompt
-        raise ImportError
-        commands = FuzzyWordCompleter(commands_list)
-        opt = prompt(">> ", completer=commands, complete_while_typing=True)
-        return opt
-    except ImportError:
-        raise ImportError
-
 def complete_commands(commands_list):
     import readline
     def completer(text, i):

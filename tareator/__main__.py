@@ -12,7 +12,7 @@ from datetime import datetime
 #class:
 from .tasks import Tasks
 #functions:
-from .commands    import parse_commands, prompt_commands, complete_commands
+from .commands    import parse_commands, complete_commands
 from .tasks import bold, red, green
 #variables:
 from .commands    import commands_list, timetracker_commands
@@ -148,10 +148,7 @@ if __name__ == '__main__':
         print(f"{bold('qué estás haciendo?')} ('h' para mostrar la ayuda, Intro para recargar)")
         try:
             action = False
-            try:
-                opt = prompt_commands(commands_list)
-            except ImportError:
-                opt = complete_commands(commands_list)
+            opt = complete_commands(commands_list)
             now = datetime.now().replace(microsecond=0)
 
             if opt=="h":
