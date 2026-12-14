@@ -54,17 +54,13 @@ def clear_dones(t):
 def undo(register_file):
     with open(register_file) as f:
         lines = f.readlines()
-        undoable_lines = lines
-        while lines[-1].split(',')[1]=="--open tareator--" or lines[-1].split(',')[1]=="--close tareator--":
-            undoable_lines = undoable_lines[:-1]
-        confirmation = input(f"última acción:\n{undoable_lines[-1]}eliminar esta acción? [S/n]").lower()
-        if confirmation.startswith('s') or confirmation.startswith('y') or confirmation=="":
-            lines = lines[:-1]
-            with open(register_file,"w") as f:
-                f.write("".join(lines))
-            print(f"{green('[+]')} has eliminado la última acción")
-        else:
-            print(f"{red('[-]')} no eliminada")
+    confirmation = input(f"última acción:\n{lines[-1]}eliminar esta acción? [S/n]").lower()
+    if confirmation.startswith('s') or confirmation.startswith('y') or confirmation=="":
+        with open(register_file,"w") as f:
+            f.write("".join(lines[:-1]))
+        print(f"{green('[+]')} has eliminado la última acción")
+    else:
+        print(f"{red('[-]')} no eliminada")
 
 def complete_commands(commands_list):
     import readline
