@@ -166,7 +166,7 @@ h1 {
   opacity: 0.55;
 }
 
-.task-marks-toggle {
+.task-menu-toggle {
   align-self: flex-start;
   border: 1px solid #31415f;
   border-radius: 0.45rem;
@@ -177,13 +177,13 @@ h1 {
   font-size: 0.78rem;
 }
 
-.task-marks-toggle:hover,
-.task-marks-toggle:focus-visible,
-.task-marks-toggle[aria-expanded="true"] {
+.task-menu-toggle:hover,
+.task-menu-toggle:focus-visible,
+.task-menu-toggle[aria-expanded="true"] {
   border-color: #72a5ff;
 }
 
-.task-marks-toggle:disabled {
+.task-menu-toggle:disabled {
   cursor: wait;
   opacity: 0.55;
 }
@@ -198,38 +198,39 @@ h1 {
 
 .task-strike {
   position: absolute;
-}
-
-.task-strike::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  border-top: 1px solid #808080;
-  transform: translateY(-50%);
+  background: #6c6c6c;
 }
 
 .task-mark {
   position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   margin: 0;
   padding: 0;
   border: 0;
-  background: #000;
+  background: var(--terminal-bg, #101010);
   color: inherit;
   font: inherit;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  line-height: 1;
+  text-align: center;
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
 }
 
 .task-mark:disabled {
+  color: #6c6c6c;
   cursor: default;
+}
+
+.emoji,
+.emoji-wip {
+  font-family: var(--emoji-font);
+  font-size: calc(var(--emoji-em, 1) * 1em);
+  line-height: 0;
+}
+
+/* 🔘 se escala para que mida lo mismo que ⚪️ (ver EMOJI_SCALE) */
+.emoji-wip {
+  font-size: calc(var(--emoji-em, 1) * var(--wip-scale, 1) * 1em);
 }
 
 .task-mark:not(:disabled):hover,
