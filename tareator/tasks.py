@@ -32,7 +32,6 @@ class Tasks:
         self.tasks = []
         self.task_line_indexes = []
         self.displayed_task_indexes = []
-        self.subtasks_titles = []
         self.read_tasks_file()
 
     def read_tasks_file(self):
@@ -77,7 +76,7 @@ class Tasks:
                     status = 'to-do'
                     task = line
 
-                self.tasks.append({'task': task, 'status': status, 'title': ''})
+                self.tasks.append({'task': task, 'status': status})
                 task_index = len(self.tasks) - 1
                 self.task_line_indexes.append(line_index)
                 indexed_lines.append((task_index, line))
@@ -91,7 +90,7 @@ class Tasks:
             print(f"{displayed_index}.{self.marks[task['status']]} {task['task']}")
         print()
 
-    def write_tasks_file(self, new_task = {'task': '', 'status': '', 'title': ''}):
+    def write_tasks_file(self, new_task = {'task': '', 'status': ''}):
         with open(self.tasks_file, encoding='utf-8') as inf:
             lines = inf.readlines()
 
@@ -125,8 +124,8 @@ class Tasks:
         with open(self.tasks_file, 'w', encoding='utf-8', newline='') as outf:
             outf.writelines(lines)
 
-    def add_task(self, task, subtask_title=''):
-        new_task = {'task': task, 'status': "to-do", 'title': subtask_title }
+    def add_task(self, task):
+        new_task = {'task': task, 'status': "to-do"}
         self.write_tasks_file(new_task)
         self.read_tasks_file()
 

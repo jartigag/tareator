@@ -125,18 +125,7 @@ def parse_chars(opt, t):
         else:
             print(f"{red('[!]')} número inválido")
     elif opt[0]=="#":
-        if opt[1]=="*":
-            t.add_task( opt[2:].strip(), t.subtasks_titles[-1] )
-        elif "*" in opt[1:]:
-            if opt[1:opt.index("*")].isdigit():
-                if int(opt[1:opt.index("*")])<len(t.subtasks_titles):
-                    t.add_task( opt[3:].strip(), t.subtasks_titles[ int(opt[1:opt.index("*")]) ] )
-                else:
-                    print(f"{red('[!]')} número inválido")
-            else:
-                print(f"{red('[!]')} número inválido")
-        else:
-            t.add_tasks_title( opt[1:].strip() )
+        t.add_tasks_title( opt[1:].strip() )
     else:
         action = confirm_action( opt, now )
     return action
