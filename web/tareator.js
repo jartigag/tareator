@@ -239,7 +239,7 @@
     };
   }
 
-  function timeOfDay(now = new Date()) {
+  function timeOfDay(now) {
     return now.toTimeString().slice(0, 8);
   }
 
@@ -251,8 +251,7 @@
     ];
   }
 
-  function commandResult(state, input, now) {
-    const command = input;
+  function commandResult(state, command, now) {
     if (!command) {
       return taskList(state);
     }
@@ -307,9 +306,7 @@
       return result.lines;
     }
     if (command === "/registro") {
-      return state.register.length
-        ? state.register.map((row) => `${row.timestamp},${row.action}`)
-        : [];
+      return state.register.map((row) => `${row.timestamp},${row.action}`);
     }
     if (command === "/clear") {
       state.entries = state.entries.filter(
@@ -452,10 +449,6 @@
     let marksVisible = false;
 
     function renderTaskMenu() {
-      if (!taskMenu || !taskMenuToggle) {
-        return;
-      }
-
       taskMenu.replaceChildren();
       taskMenuToggle.disabled = !listShown;
       taskMenu.hidden = !listShown || !marksVisible;
@@ -474,7 +467,6 @@
 
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
-      taskMenu.style.left = "0";
       taskMenu.style.marginTop = `${ROW_HEIGHT_EM * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
@@ -527,7 +519,7 @@
     }
 
     function toggleTaskMenu() {
-      if (!taskMenuToggle || taskMenuToggle.disabled) {
+      if (taskMenuToggle.disabled) {
         return;
       }
       marksVisible = !marksVisible;
@@ -567,7 +559,6 @@
         io.println(lineText);
       }
       listShown =
-        Array.isArray(lines) &&
         lines.length >= 2 &&
         lines[0] === "" &&
         (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\.\[/.test(lines[1]));
@@ -802,7 +793,6 @@
         } catch (error) {
           console.error("No se pudo importar tareator web", error);
           window.alert("[!] no se pudo importar el archivo .todotxt");
-          return;
         }
       });
       reader.addEventListener("error", (error) => {
