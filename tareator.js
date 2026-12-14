@@ -161,9 +161,9 @@
     return [
       'la herramienta "tareator" responde interactivamente a lo que escribas. por ejemplo:',
       "",
-      'lo que acabo de hacer       añade "lo que acabo de hacer" al registro de acciones',
+      'una tarea pendiente         añade "una tarea pendiente" a la lista de tareas',
       "",
-      '*una tarea pendiente        añade "una tarea pendiente" a la lista de tareas',
+      '*lo que acabo de hacer      añade "lo que acabo de hacer" al registro de acciones',
       "1                           marca la tarea pendiente 1 como hecha",
       ".5                          marca la tarea 5 como en progreso (si había otra en progreso, esa vuelve a pendiente)",
       "",
@@ -269,15 +269,17 @@
       ];
     }
     if (command.startsWith("*")) {
-      if (!command.slice(1).trim()) {
+      const action = command.slice(1).trim();
+      if (!action) {
         return taskList(state);
       }
-      state.entries.push({
-        type: "task",
-        text: command.slice(1).trim(),
-        status: "to-do",
-      });
-      return taskList(state);
+      return {
+        pendingConfirmation: {
+          prompt: `registrar acción '${action}'? [S/n]`,
+          confirm: () => registerAction(state, action, now),
+          reject: ["[-] no añadido"],
+        },
+      };
     }
     if (command.startsWith("#") && command.slice(1).trim()) {
       state.entries.push({ type: "project", text: command.slice(1).trim() });
@@ -331,13 +333,8 @@
       return taskList(state);
     }
 
-    return {
-      pendingConfirmation: {
-        prompt: `registrar acción '${command}'? [S/n]`,
-        confirm: () => registerAction(state, command, now),
-        reject: ["[-] no añadido"],
-      },
-    };
+    state.entries.push({ type: "task", text: command, status: "to-do" });
+    return taskList(state);
   }
 
   function parseTodoTxt(text) {
