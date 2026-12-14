@@ -90,10 +90,6 @@ h1 {
   background: #18243b;
 }
 
-.actions button.danger {
-  color: #ffb4b4;
-}
-
 .terminal-card {
   display: flex;
   flex: 1 1 auto;
@@ -198,11 +194,6 @@ h1 {
 
 .task-menu[hidden] {
   display: none;
-}
-
-.task-strike {
-  position: absolute;
-  background: #6c6c6c;
 }
 
 .task-mark {
