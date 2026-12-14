@@ -166,13 +166,8 @@ h1 {
   opacity: 0.55;
 }
 
-.task-menu-hint {
-  display: none;
-  padding: 0 0.4rem;
-}
-
-.task-menu-toggle {
-  display: none;
+.task-marks-toggle {
+  align-self: flex-start;
   border: 1px solid #31415f;
   border-radius: 0.45rem;
   padding: 0.3rem 0.55rem;
@@ -182,47 +177,65 @@ h1 {
   font-size: 0.78rem;
 }
 
-.task-menu-toggle:hover,
-.task-menu-toggle:focus-visible {
+.task-marks-toggle:hover,
+.task-marks-toggle:focus-visible,
+.task-marks-toggle[aria-expanded="true"] {
   border-color: #72a5ff;
 }
 
-.task-menu-toggle:disabled {
+.task-marks-toggle:disabled {
   cursor: wait;
   opacity: 0.55;
 }
 
-.task-menu {
+.task-marks {
   position: absolute;
   z-index: 2;
   left: 0;
-  box-sizing: content-box;
-  padding: 0 2px;
-  overflow: hidden;
-  border-right: 1px solid rgba(114, 165, 255, 0.4);
-  border-top: 1px solid rgba(114, 165, 255, 0.4);
-  background: #18243b;
+  right: 0;
+  pointer-events: none;
 }
 
-.task-menu[hidden] {
-  display: none;
-}
-
-.task-menu label {
+.task-strike {
   position: absolute;
+}
+
+.task-strike::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
   left: 0;
+  border-top: 1px solid #808080;
+  transform: translateY(-50%);
+}
+
+.task-mark {
+  position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 1.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #000;
+  color: inherit;
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
   cursor: pointer;
 }
 
-.task-menu input {
-  margin: 0;
-  accent-color: #72a5ff;
-  cursor: pointer;
+.task-mark:disabled {
+  cursor: default;
+}
+
+.task-mark:not(:disabled):hover,
+.task-mark:not(:disabled):focus-visible {
+  background: #18243b;
+  outline: none;
 }
 
 .terminal-title {
@@ -270,14 +283,21 @@ h1 {
   color: #72a5ff;
 }
 
-kbd {
+.key {
   border: 1px solid #3d4b66;
   border-bottom-width: 2px;
   border-radius: 0.3rem;
   padding: 0.05rem 0.35rem;
   background: #141d2d;
   color: #dbe7ff;
+  font: inherit;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  cursor: pointer;
+}
+
+.key:hover,
+.key:focus-visible {
+  border-color: #72a5ff;
 }
 
 @media (max-width: 700px) {
@@ -296,20 +316,6 @@ kbd {
 
   .actions {
     justify-content: flex-start;
-  }
-
-  .task-menu-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.45rem;
-    align-self: flex-start;
-  }
-
-  .task-menu-hint {
-    display: block;
-    margin-top: 0.35rem;
-    line-height: 1.35;
   }
 
   .hint {

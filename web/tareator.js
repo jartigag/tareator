@@ -7,6 +7,48 @@
     wip: "[/]",
     "to-do": "[ ]",
   };
+  const EMOJI_MARKS = {
+    done: "❎",
+    wip: "🔘",
+    "to-do": "⚪️",
+  };
+  const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
+  const MARK_COLUMNS = 5; // "[" + emoji (≈3 columnas) + "]"
+  const ROW_HEIGHT_EM = 1.8; // alto de todas las líneas del terminal
+  const EMOJI_EM = 1.3; // tamaño del emoji respecto a la fuente del terminal
+  const GRAY = "\x1b[38;5;244m"; // gris #808080 (letras de las tareas completadas)
+  const RESET = "\x1b[0m";
+
+  // Lado visible (en px) de un emoji dibujado en un canvas
+  function emojiInkSize(emoji) {
+    const side = 200;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = side;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.font = "100px sans-serif";
+    context.textBaseline = "middle";
+    context.fillText(emoji, 20, side / 2);
+    const { data } = context.getImageData(0, 0, side, side);
+    let minX = side, maxX = -1, minY = side, maxY = -1;
+    for (let pixel = 0; pixel < side * side; pixel++) {
+      if (data[pixel * 4 + 3] > 20) {
+        const x = pixel % side;
+        const y = Math.floor(pixel / side);
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    return Math.max(maxX - minX, maxY - minY) + 1;
+  }
+
+  // 🔘 se escala para que su tamaño visible sea idéntico al de ⚪️
+  const EMOJI_SCALE = {
+    done: 1,
+    wip: emojiInkSize(EMOJI_MARKS["to-do"]) / emojiInkSize(EMOJI_MARKS.wip) || 1,
+    "to-do": 1,
+  };
   const DEFAULT_STATE = {
     entries: [
       { type: "task", text: "Marcar como hecha esta primera tarea con su número", status: "to-do" },
@@ -107,7 +149,8 @@
     const lines = ["", "[[ TAREATOR: lista web ]]", ""];
 
     for (const [index, { entry }] of tasks.entries()) {
-      lines.push(`${index}.${MARKS[entry.status]} ${entry.text}`);
+      const row = `${index}.${MARKS[entry.status].padEnd(MARK_COLUMNS)} ${entry.text}`;
+      lines.push(entry.status === "done" ? `${GRAY}${row}${RESET}` : row);
     }
 
     lines.push("");
@@ -379,9 +422,8 @@
     style.textContent = `
       x-row {
         display: block !important;
-        min-height: 1.2em !important;
-        max-height: 1.2em !important;
-        line-height: 1.2em !important;
+        height: ${ROW_HEIGHT_EM}em !important;
+        line-height: ${ROW_HEIGHT_EM}em !important;
         margin-left: 1ch !important;
         overflow: hidden !important;
       }
@@ -404,89 +446,112 @@
     let pendingConfirmation = null;
     let io = null;
     let terminal = null;
-    let taskMenuOpen = false;
-    const taskMenu = document.querySelector("#task-menu");
-    const taskMenuToggle = document.querySelector("#task-menu-toggle");
+    const taskMarks = document.querySelector("#task-marks");
+    const taskMarksToggle = document.querySelector("#task-marks-toggle");
+    let listShown = false;
+    let marksVisible = false;
 
-    function renderTaskMenu(lines) {
-      if (!lines.includes("[[ TAREATOR: lista web ]]")) {
-        taskMenuOpen = false;
-        if (taskMenu) taskMenu.hidden = true;
-        if (taskMenuToggle) {
-          taskMenuToggle.disabled = true;
-          taskMenuToggle.setAttribute("aria-expanded", "false");
-        }
+    // Tacha las tareas completadas; los emojis solo se pintan (y actualizan) mientras están visibles
+    function renderTaskOverlay() {
+      taskMarks.replaceChildren();
+      taskMarksToggle.disabled = !listShown;
+      if (!listShown) {
         return;
       }
 
-      if (!taskMenu || !taskMenuToggle) {
-        return;
-      }
+      const port = terminal.scrollPort_;
+      const rowHeight = port.characterSize.height;
+      const characterWidth = port.characterSize.width;
 
-      const tasks = displayedTasks(state);
-      const characterSize = terminal.characterSize || {};
-      const fontSize = Number.parseFloat(
-        getComputedStyle(document.querySelector("#terminal")).fontSize,
-      ) || 15;
-      const rowHeight = Number(characterSize.height) || fontSize * 1.2;
-      const characterWidth = Number(characterSize.width) || fontSize * 0.6;
-      const prefixColumns = String(Math.max(tasks.length - 1, 0)).length + 4;
-      const taskRowsStart = 3;
+      taskMarks.style.marginTop = `${3 * rowHeight - 2}px`;
+      taskMarks.style.fontSize = `${port.getFontSize() || 15}px`;
 
-      taskMenu.style.top = "0";
-      taskMenu.style.marginTop = `${taskRowsStart * rowHeight - 3}px`;
-      taskMenu.style.width = `${prefixColumns * characterWidth}px`;
-      taskMenu.style.height = `${tasks.length * rowHeight}px`;
-      taskMenu.replaceChildren();
+      for (const [index, { entry }] of displayedTasks(state).entries()) {
+        const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
 
-      for (const [index, { entry }] of tasks.entries()) {
         if (entry.status === "done") {
+          const strike = document.createElement("div");
+          strike.className = "task-strike";
+          strike.setAttribute("aria-hidden", "true");
+          Object.assign(strike.style, {
+            top: `${index * rowHeight}px`,
+            height: `${rowHeight}px`,
+            left: `${markLeft + (MARK_COLUMNS + 1) * characterWidth}px`,
+            width: `${columnsOf(entry.text) * characterWidth}px`,
+          });
+          taskMarks.append(strike);
+        }
+
+        if (!marksVisible) {
           continue;
         }
 
-        const label = document.createElement("label");
-        label.style.top = `${index * rowHeight}px`;
-        label.style.height = `${rowHeight}px`;
+        let circle = document.createElement("button");
+        const emoji = document.createElement("span");
+        emoji.style.fontSize = `${EMOJI_EM * EMOJI_SCALE[entry.status]}em`;
+        emoji.textContent = EMOJI_MARKS[entry.status];
+        circle.append("[", emoji, "]");
+        circle.type = "button";
+        circle.className = "task-mark";
+        circle.disabled = entry.status === "done";
+        circle.setAttribute("aria-label", `Tarea ${index}: ${entry.text}`);
+        Object.assign(circle.style, {
+          top: `${index * rowHeight}px`,
+          height: `${rowHeight}px`,
+          left: `${markLeft}px`,
+          width: `${MARK_COLUMNS * characterWidth}px`,
+        });
 
-        const radio = document.createElement("input");
-        radio.type = "radio";
-        radio.name = "task-menu-selection";
-        radio.value = String(index);
-        radio.checked = entry.status === "wip";
-        radio.style.colorScheme = "light";
-        radio.setAttribute("aria-label", `Tarea ${index}: ${entry.text}`);
-        radio.addEventListener("change", () => selectTask(index));
-        radio.addEventListener("click", () => {
+        circle.addEventListener("click", () => {
           if (entry.status === "wip") {
-            selectTask(index, true);
+            circle = selectTask(index, true);
+          }
+        });
+        circle.addEventListener("click", () => {
+          if (entry.status === "to-do") {
+            circle = selectTask(index);
           }
         });
 
-        label.append(radio);
-        taskMenu.append(label);
+        taskMarks.append(circle);
       }
-
-      taskMenuToggle.disabled = false;
-      taskMenu.hidden = !taskMenuOpen;
     }
 
-    function selectTask(index, markDone = false) {
-      if (!io) {
+    function send(text) {
+      if (io) {
+        onPaste(text);
+        document.querySelector("#terminal").focus({ preventScroll: true });
+      }
+    }
+
+    function toggleTaskMarks() {
+      if (taskMarksToggle.disabled) {
         return;
       }
+      marksVisible = !marksVisible;
+      taskMarksToggle.setAttribute("aria-expanded", String(marksVisible));
+      renderTaskOverlay();
+    }
 
-      onPaste(`${markDone ? "" : "."}${index}\n`);
-      document.querySelector("#terminal").focus({ preventScroll: true });
+    // Devuelve el emoji del nuevo estado: "🔘" (en progreso) o "❎" (completada)
+    function selectTask(index, markDone = false) {
+      send(`${markDone ? "" : "."}${index}\n`);
+      return EMOJI_MARKS[markDone ? "done" : "wip"];
     }
 
     function clearTerminal() {
       io.print("\x1b[2J\x1b[H");
     }
 
-    function ensureTerminalWidth(text) {
+    function columnsOf(rawText) {
+      const text = rawText.replace(/\x1b\[[0-9;]*m/g, "");
       const wideCharacters =
         text.match(/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe6f\uff00-\uff60\uffe0-\uffe6]/g) || [];
-      const requiredWidth = text.length + wideCharacters.length + 1;
+      return text.length + wideCharacters.length;
+    }
+
+    function ensureTerminalWidth(text) {
+      const requiredWidth = columnsOf(text) + 1;
       if (requiredWidth > terminal.screenSize.width) {
         terminal.setWidth(requiredWidth);
       }
@@ -500,7 +565,8 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
-      renderTaskMenu(lines);
+      listShown = lines.includes("[[ TAREATOR: lista web ]]");
+      renderTaskOverlay();
     }
 
     function prompt() {
@@ -534,17 +600,6 @@
         applyResult(commandResult(state, input, now));
         saveState(state);
       }
-    }
-
-    function toggleTaskMenu() {
-      if (!taskMenuToggle || taskMenuToggle.disabled) {
-        return;
-      }
-      taskMenuOpen = !taskMenuOpen;
-      if (taskMenu) {
-        taskMenu.hidden = !taskMenuOpen;
-      }
-      taskMenuToggle.setAttribute("aria-expanded", String(taskMenuOpen));
     }
 
     function onKeystroke(value) {
@@ -698,6 +753,18 @@
 
     function initialize(htermModule) {
       terminal = new htermModule.Terminal();
+      const port = terminal.scrollPort_;
+      const measureCharacterSize = port.measureCharacterSize.bind(port);
+      port.measureCharacterSize = (weight) => {
+        const size = measureCharacterSize(weight);
+        size.height = Math.ceil((port.getFontSize() || 15) * ROW_HEIGHT_EM);
+        return size;
+      };
+      const syncCharacterSize = port.syncCharacterSize.bind(port);
+      port.syncCharacterSize = () => {
+        syncCharacterSize();
+        renderTaskOverlay();
+      };
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
@@ -745,7 +812,8 @@
       initialize,
       importFile,
       pasteFromClipboard,
-      toggleTaskMenu,
+      toggleTaskMarks,
+      send,
       exportState: () => downloadTodoTxt(state),
     };
   }
@@ -758,10 +826,11 @@
   document.querySelector("#paste-button").addEventListener("click", () =>
     controller.pasteFromClipboard()
   );
-  if (document.querySelector("#task-menu-toggle")) {
-    document.querySelector("#task-menu-toggle").addEventListener("click", () =>
-      controller.toggleTaskMenu()
-    );
+  document.querySelector("#task-marks-toggle").addEventListener("click", () =>
+    controller.toggleTaskMarks()
+  );
+  for (const key of document.querySelectorAll(".key")) {
+    key.addEventListener("click", () => controller.send(`${key.dataset.send}\n`));
   }
   document.querySelector("#import-button").addEventListener("click", () => {
     document.querySelector("#import-input").click();
