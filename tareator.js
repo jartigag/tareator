@@ -16,6 +16,7 @@
   const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
   const MARK_COLUMNS = 5;     // "[" + emoji + "]"
   const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
+  const LINES_BEFORE_TASKS = 1; // líneas vacías antes de la tarea 0 (taskList empieza con [""])
   const EMOJI_EM = 1;
   const GRAY = "\x1b[38;5;242m"; // #6c6c6c
   const RESET = "\x1b[0m";
@@ -475,7 +476,7 @@
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
       taskMenu.style.left = "0";
-      taskMenu.style.marginTop = `${ROW_HEIGHT_EM * rowHeight}px`;
+      taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
 
@@ -761,7 +762,7 @@
       const measureCharacterSize = port.measureCharacterSize.bind(port);
       port.measureCharacterSize = (weight) => {
         const size = measureCharacterSize(weight);
-        size.height = Math.ceil((port.getFontSize() || 15) * ROW_HEIGHT_EM);
+        size.height = (port.getFontSize() || 15) * ROW_HEIGHT_EM;
         return size;
       };
       const syncCharacterSize = port.syncCharacterSize.bind(port);
