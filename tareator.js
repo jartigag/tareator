@@ -8,7 +8,7 @@
     "to-do": "[ ]",
   };
   const EMOJI_MARKS = {
-    done: "❎",
+    done: "❌",
     wip: "🔘",
     "to-do": "⚪️",
   };
@@ -56,6 +56,7 @@
   };
   document.documentElement.style.setProperty("--emoji-font", EMOJI_FONT);
   document.documentElement.style.setProperty("--wip-scale", String(EMOJI_SCALE.wip));
+
   const DEFAULT_STATE = {
     entries: [
       { type: "task", text: "Marcar como hecha esta primera tarea con su número", status: "to-do" },
@@ -439,7 +440,6 @@
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
   }
 
-
   function createTerminalController() {
     let state = loadState();
     let line = "";
@@ -451,11 +451,16 @@
     let listShown = false;
     let marksVisible = false;
 
-    // Tacha las tareas completadas; los emojis solo se pintan (y actualizan) mientras están visibles
     function renderTaskMenu() {
+      if (!taskMenu || !taskMenuToggle) {
+        return;
+      }
+
       taskMenu.replaceChildren();
       taskMenuToggle.disabled = !listShown;
-      if (!listShown) {
+      taskMenu.hidden = !listShown || !marksVisible;
+
+      if (!listShown || !terminal) {
         return;
       }
 
@@ -466,37 +471,29 @@
       const screen = getComputedStyle(port.screen_);
       const fontSize = port.getFontSize() || 15;
       const textCenter = (inkBox("x", screen.fontFamily).center * fontSize) / 100;
-      taskMenu.style.marginTop = `${3 * rowHeight}px`;
+
+      // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
+      taskMenu.style.top = "0";
+      taskMenu.style.left = "0";
+      taskMenu.style.marginTop = `${ROW_HEIGHT_EM * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
+
+      if (!marksVisible) {
+        return;
+      }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
         const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
 
-        /*if (entry.status === "done") {
-          const strike = document.createElement("div");
-          strike.className = "task-strike";
-          strike.setAttribute("aria-hidden", "true");
-          Object.assign(strike.style, {
-            top: `${index * rowHeight + (rowHeight - 1) / 2}px`, // 1px centrado en la fila
-            height: "1px",
-            left: `${markLeft + (MARK_COLUMNS + 1) * characterWidth}px`,
-            width: `${columnsOf(entry.text) * characterWidth}px`,
-          });
-          taskMarks.append(strike);
-        }*/
-
-        if (!marksVisible) {
-          continue;
-        }
-
-        let circle = document.createElement("button");
+        const circle = document.createElement("button");
         const emoji = document.createElement("span");
         emoji.className = entry.status === "wip" ? "emoji-wip" : "emoji";
         emoji.textContent = EMOJI_MARKS[entry.status];
-        // centra la tinta del emoji con la de la letra "x" del texto (misma línea base)
+
         const emojiPx = fontSize * EMOJI_EM * EMOJI_SCALE[entry.status];
         emoji.style.verticalAlign = `${textCenter - (inkBox(emoji.textContent, EMOJI_FONT).center * emojiPx) / 100}px`;
+
         circle.append("[", emoji, "]");
         circle.type = "button";
         circle.className = "task-mark";
@@ -512,12 +509,9 @@
 
         circle.addEventListener("click", () => {
           if (entry.status === "wip") {
-            circle = selectTask(index, true);
-          }
-        });
-        circle.addEventListener("click", () => {
-          if (entry.status === "to-do") {
-            circle = selectTask(index);
+            selectTask(index, true);
+          } else if (entry.status === "to-do") {
+            selectTask(index, false);
           }
         });
 
@@ -533,7 +527,7 @@
     }
 
     function toggleTaskMenu() {
-      if (taskMenuToggle.disabled) {
+      if (!taskMenuToggle || taskMenuToggle.disabled) {
         return;
       }
       marksVisible = !marksVisible;
@@ -541,7 +535,6 @@
       renderTaskMenu();
     }
 
-    // Devuelve el emoji del nuevo estado: "🔘" (en progreso) o "❎" (completada)
     function selectTask(index, markDone = false) {
       send(`${markDone ? "" : "."}${index}\n`);
       return EMOJI_MARKS[markDone ? "done" : "wip"];
@@ -573,8 +566,12 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
-      listShown = lines;
-      renderTaskOverlay();
+      listShown =
+        Array.isArray(lines) &&
+        lines.length >= 2 &&
+        lines[0] === "" &&
+        (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\.\[/.test(lines[1]));
+      renderTaskMenu();
     }
 
     function prompt() {
