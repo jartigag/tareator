@@ -12,21 +12,25 @@
     wip: "🔘",
     "to-do": "⚪️",
   };
-  const ROW_LEFT_COLUMNS = 1;
-  const MARK_COLUMNS = 5;
+  const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
+  const MARK_COLUMNS = 5;     // "[" + emoji + "]"
   const ROW_HEIGHT_EM = 1;
   const EMOJI_EM = 1;
-  const GRAY = "\x1b[38;5;244m";
+  const GRAY = "\x1b[38;5;242m"; // #6c6c6c
   const RESET = "\x1b[0m";
 
-  function emojiInkSize(emoji) {
-    const side = 200;
+  // mide la tinta de un texto en un canvas con fuente de 100px:
+  // lado visible y centro vertical sobre la línea base
+  function inkBox(text, family) {
+    const side = 300;
+    const baseline = 200;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = side;
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    context.font = "100px sans-serif";
-    context.textBaseline = "middle";
-    context.fillText(emoji, 20, side / 2);
+    context.font = `100px ${family}`;
+    context.textBaseline = "alphabetic";
+    context.fillText(text, 50, baseline);
     const { data } = context.getImageData(0, 0, side, side);
     let minX = side, maxX = -1, minY = side, maxY = -1;
     for (let pixel = 0; pixel < side * side; pixel++) {
@@ -39,14 +43,19 @@
         maxY = Math.max(maxY, y);
       }
     }
-    return Math.max(maxX - minX, maxY - minY) + 1;
+    return {
+      size: Math.max(maxX - minX, maxY - minY) + 1,
+      center: baseline - (minY + maxY) / 2,
+    };
   }
 
   const EMOJI_SCALE = {
     done: 1,
-    wip: emojiInkSize(EMOJI_MARKS["to-do"]) / emojiInkSize(EMOJI_MARKS.wip) || 1,
+    wip: inkBox(EMOJI_MARKS["to-do"], EMOJI_FONT).size / inkBox(EMOJI_MARKS.wip, EMOJI_FONT).size || 1,
     "to-do": 1,
   };
+  document.documentElement.style.setProperty("--emoji-font", EMOJI_FONT);
+  document.documentElement.style.setProperty("--wip-scale", String(EMOJI_SCALE.wip));
   const DEFAULT_STATE = {
     entries: [
       { type: "task", text: "Marcar como hecha esta primera tarea con su número", status: "to-do" },
@@ -159,9 +168,9 @@
     return [
       'la herramienta "tareator" responde interactivamente a lo que escribas. por ejemplo:',
       "",
-      'lo que acabo de hacer       añade "lo que acabo de hacer" al registro de acciones',
+      'una tarea pendiente         añade "una tarea pendiente" a la lista de tareas',
       "",
-      '*una tarea pendiente        añade "una tarea pendiente" a la lista de tareas',
+      '*lo que acabo de hacer      añade "lo que acabo de hacer" al registro de acciones',
       "1                           marca la tarea pendiente 1 como hecha",
       ".5                          marca la tarea 5 como en progreso (si había otra en progreso, esa vuelve a pendiente)",
       "",
@@ -263,15 +272,17 @@
       ];
     }
     if (command.startsWith("*")) {
-      if (!command.slice(1).trim()) {
+      const action = command.slice(1).trim();
+      if (!action) {
         return taskList(state);
       }
-      state.entries.push({
-        type: "task",
-        text: command.slice(1).trim(),
-        status: "to-do",
-      });
-      return taskList(state);
+      return {
+        pendingConfirmation: {
+          prompt: `registrar acción '${action}'? [S/n]`,
+          confirm: () => registerAction(state, action, now),
+          reject: ["[-] no añadido"],
+        },
+      };
     }
     if (command.startsWith("#") && command.slice(1).trim()) {
       state.entries.push({ type: "project", text: command.slice(1).trim() });
@@ -325,13 +336,8 @@
       return taskList(state);
     }
 
-    return {
-      pendingConfirmation: {
-        prompt: `registrar acción '${command}'? [S/n]`,
-        confirm: () => registerAction(state, command, now),
-        reject: ["[-] no añadido"],
-      },
-    };
+    state.entries.push({ type: "task", text: command, status: "to-do" });
+    return taskList(state);
   }
 
   function parseTodoTxt(text) {
@@ -440,14 +446,15 @@
     let pendingConfirmation = null;
     let io = null;
     let terminal = null;
-    const taskMarks = document.querySelector("#task-marks");
-    const taskMarksToggle = document.querySelector("#task-marks-toggle");
+    const taskMenu = document.querySelector("#task-menu");
+    const taskMenuToggle = document.querySelector("#task-menu-toggle");
     let listShown = false;
     let marksVisible = false;
 
-    function renderTaskOverlay() {
-      taskMarks.replaceChildren();
-      taskMarksToggle.disabled = !listShown;
+    // Tacha las tareas completadas; los emojis solo se pintan (y actualizan) mientras están visibles
+    function renderTaskMenu() {
+      taskMenu.replaceChildren();
+      taskMenuToggle.disabled = !listShown;
       if (!listShown) {
         return;
       }
@@ -456,8 +463,12 @@
       const rowHeight = port.characterSize.height;
       const characterWidth = port.characterSize.width;
 
-      taskMarks.style.marginTop = `${rowHeight}px`;
-      taskMarks.style.fontSize = `${port.getFontSize() || 15}px`;
+      const screen = getComputedStyle(port.screen_);
+      const fontSize = port.getFontSize() || 15;
+      const textCenter = (inkBox("x", screen.fontFamily).center * fontSize) / 100;
+      taskMenu.style.marginTop = `${3 * rowHeight}px`;
+      taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
+      taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
         const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
@@ -467,8 +478,8 @@
           strike.className = "task-strike";
           strike.setAttribute("aria-hidden", "true");
           Object.assign(strike.style, {
-            top: `${index * rowHeight}px`,
-            height: `${rowHeight}px`,
+            top: `${index * rowHeight + (rowHeight - 1) / 2}px`, // 1px centrado en la fila
+            height: "1px",
             left: `${markLeft + (MARK_COLUMNS + 1) * characterWidth}px`,
             width: `${columnsOf(entry.text) * characterWidth}px`,
           });
@@ -481,13 +492,17 @@
 
         let circle = document.createElement("button");
         const emoji = document.createElement("span");
-        emoji.style.fontSize = `${EMOJI_EM * EMOJI_SCALE[entry.status]}em`;
+        emoji.className = entry.status === "wip" ? "emoji-wip" : "emoji";
         emoji.textContent = EMOJI_MARKS[entry.status];
+        // centra la tinta del emoji con la de la letra "x" del texto (misma línea base)
+        const emojiPx = fontSize * EMOJI_EM * EMOJI_SCALE[entry.status];
+        emoji.style.verticalAlign = `${textCenter - (inkBox(emoji.textContent, EMOJI_FONT).center * emojiPx) / 100}px`;
         circle.append("[", emoji, "]");
         circle.type = "button";
         circle.className = "task-mark";
         circle.disabled = entry.status === "done";
         circle.setAttribute("aria-label", `Tarea ${index}: ${entry.text}`);
+        circle.style.setProperty("--emoji-em", EMOJI_EM);
         Object.assign(circle.style, {
           top: `${index * rowHeight}px`,
           height: `${rowHeight}px`,
@@ -506,7 +521,7 @@
           }
         });
 
-        taskMarks.append(circle);
+        taskMenu.append(circle);
       }
     }
 
@@ -517,13 +532,13 @@
       }
     }
 
-    function toggleTaskMarks() {
-      if (taskMarksToggle.disabled) {
+    function toggleTaskMenu() {
+      if (taskMenuToggle.disabled) {
         return;
       }
       marksVisible = !marksVisible;
-      taskMarksToggle.setAttribute("aria-expanded", String(marksVisible));
-      renderTaskOverlay();
+      taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
+      renderTaskMenu();
     }
 
     // Devuelve el emoji del nuevo estado: "🔘" (en progreso) o "❎" (completada)
@@ -755,7 +770,7 @@
       const syncCharacterSize = port.syncCharacterSize.bind(port);
       port.syncCharacterSize = () => {
         syncCharacterSize();
-        renderTaskOverlay();
+        renderTaskMenu();
       };
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
@@ -804,7 +819,7 @@
       initialize,
       importFile,
       pasteFromClipboard,
-      toggleTaskMarks,
+      toggleTaskMenu,
       send,
       exportState: () => downloadTodoTxt(state),
     };
@@ -818,8 +833,8 @@
   document.querySelector("#paste-button").addEventListener("click", () =>
     controller.pasteFromClipboard()
   );
-  document.querySelector("#task-marks-toggle").addEventListener("click", () =>
-    controller.toggleTaskMarks()
+  document.querySelector("#task-menu-toggle").addEventListener("click", () =>
+    controller.toggleTaskMenu()
   );
   for (const key of document.querySelectorAll(".key")) {
     key.addEventListener("click", () => controller.send(`${key.dataset.send}\n`));

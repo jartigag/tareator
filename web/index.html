@@ -41,8 +41,8 @@
         <div class="terminal-viewport">
           <div id="terminal" tabindex="0"></div>
           <div
-            id="task-marks"
-            class="task-marks"
+            id="task-menu"
+            class="task-menu"
             role="group"
             aria-label="Seleccionar tareas mediante botones"
           ></div>
@@ -51,16 +51,16 @@
       </section>
 
       <button
-        id="task-marks-toggle"
-        class="task-marks-toggle"
+        id="task-menu-toggle"
+        class="task-menu-toggle"
         type="button"
         aria-controls="task-marks"
         aria-expanded="false"
         disabled
       >Seleccionar tareas mediante <strong>botones</strong></button>
       <p class="hint">
-        Seleccionar ⚪️ marca esa tarea pendiente como 'en progreso'<br/>
-        y seleccionar 🔘 marca la tarea en progreso como 'completada'.
+        Seleccionar <span class="emoji">⚪️</span> marca esa tarea pendiente como 'en progreso'<br/>
+        y seleccionar <span class="emoji-wip">🔘</span> marca la tarea en progreso como 'completada'.
       </p>
       <p class="hint">
         (<button type="button" class="key" data-send="h">h</button> para mostrar ayuda,
