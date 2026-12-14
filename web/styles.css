@@ -188,12 +188,16 @@ h1 {
   opacity: 0.55;
 }
 
-.task-marks {
+.task-menu {
   position: absolute;
   z-index: 2;
   left: 0;
   right: 0;
   pointer-events: none;
+}
+
+.task-menu[hidden] {
+  display: none;
 }
 
 .task-strike {
