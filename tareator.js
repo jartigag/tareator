@@ -15,7 +15,7 @@
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
   const MARK_COLUMNS = 5;     // "[" + emoji + "]"
-  const ROW_HEIGHT_EM = 1;
+  const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
   const EMOJI_EM = 1;
   const GRAY = "\x1b[38;5;242m"; // #6c6c6c
   const RESET = "\x1b[0m";
