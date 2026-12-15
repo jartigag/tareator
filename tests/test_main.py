@@ -1,5 +1,6 @@
 import csv
 import importlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -87,9 +88,10 @@ class HelpMessagesTests(MainModuleTestCase):
 
     def test_help_shows_tasks_without_prefix_and_actions_with_star(self):
         _, output = capture(self.main.help_msg, "register2echo")
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", output)  # sin negritas ANSI
 
-        self.assertRegex(output, r"una tarea pendiente +añade .* a la lista de tareas")
-        self.assertRegex(output, r"\*lo que acabo de hacer.* +añade .* al registro de acciones")
+        self.assertRegex(plain, r"una tarea pendiente +añade .* a la lista de tareas")
+        self.assertRegex(plain, r"\*lo que acabo de hacer +añade .* al registro de acciones")
 
     def test_detailed_help_mentions_version_and_all_command_groups(self):
         _, output = capture(self.main.hhelp_msg, "register2echo")
