@@ -486,7 +486,7 @@
       }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
-        const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
+        const markLeft = (ROW_LEFT_COLUMNS + 1) * characterWidth;
 
         const circle = document.createElement("button");
         const emoji = document.createElement("span");
@@ -496,7 +496,7 @@
         const emojiPx = fontSize * EMOJI_EM * EMOJI_SCALE[entry.status];
         emoji.style.verticalAlign = `${textCenter - (inkBox(emoji.textContent, EMOJI_FONT).center * emojiPx) / 100}px`;
 
-        circle.append("[", emoji, "]");
+        circle.append("[ ", emoji, " ]");
         circle.type = "button";
         circle.className = "task-mark";
         circle.disabled = entry.status === "done";
