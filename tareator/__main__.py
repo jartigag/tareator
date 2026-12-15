@@ -165,10 +165,10 @@ def confirm_action(action, dtime):
 def parse_chars(opt, t):
     """Interpreta una entrada de texto libre (que no es un comando ni un número).
 
-    - `*texto`: añade una tarea pendiente.
+    - `*texto`: ofrece registrar `texto` como acción (pide confirmación).
     - `.N`: marca la tarea N como en progreso.
     - `#título`: añade un encabezado a la lista de tareas.
-    - cualquier otro texto: se ofrece registrarlo como acción.
+    - cualquier otro texto: se añade como tarea pendiente.
 
     Usa la variable global `now`, definida en el bucle principal.
 
