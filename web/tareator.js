@@ -92,8 +92,9 @@
   /**
    * Valida y normaliza el estado leído de `localStorage`.
    *
-   * Descarta entradas sin texto, sustituye los estados desconocidos por `to-do` y
-   * conserva `doneDate` solo si es una fecha `yyyy-mm-dd`.
+   * Descarta entradas sin texto, conserva los proyectos (`type: "project"`), sustituye
+   * los estados desconocidos de las tareas por `to-do` y conserva `doneDate` solo si
+   * es una fecha `yyyy-mm-dd`.
    *
    * @param {{entries: Array, register: Array}} value Estado guardado.
    * @returns {{entries: Array, register: Array}} Estado normalizado.
