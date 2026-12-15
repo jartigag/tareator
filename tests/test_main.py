@@ -85,6 +85,12 @@ class HelpMessagesTests(MainModuleTestCase):
         self.assertIn("register2echo", output)
         self.assertIn("'hh'", output)
 
+    def test_help_shows_tasks_without_prefix_and_actions_with_star(self):
+        _, output = capture(self.main.help_msg, "register2echo")
+
+        self.assertRegex(output, r"una tarea pendiente +añade .* a la lista de tareas")
+        self.assertRegex(output, r"\*lo que acabo de hacer.* +añade .* al registro de acciones")
+
     def test_detailed_help_mentions_version_and_all_command_groups(self):
         _, output = capture(self.main.hhelp_msg, "register2echo")
 
@@ -144,13 +150,31 @@ class ParseCharsTests(MainModuleTestCase):
                 patch("builtins.input", return_value="s"):
             return capture(self.main.parse_chars, option, tasks)
 
-    def test_star_adds_a_task(self):
+    def test_plain_text_adds_a_task(self):
         tasks = self.make_tasks()
 
-        action, _ = self.parse("*  nueva tarea ", tasks)
+        action, _ = self.parse("  nueva tarea ", tasks)
 
         self.assertIs(action, False)
         self.assertEqual(self.tasks_file.read_text(encoding="utf-8"), "nueva tarea\n")
+
+    def test_star_registers_a_confirmed_action(self):
+        tasks = self.make_tasks()
+
+        action, _ = self.parse("*  revisar informe ", tasks)
+
+        self.assertEqual(action, "[+] revisar informe")
+        self.assertEqual(self.tasks_file.read_text(encoding="utf-8"), "")
+
+    def test_lone_star_only_reloads_the_list(self):
+        tasks = self.make_tasks("una\n")
+
+        with patch("builtins.input") as prompt:
+            action, output = self.parse("* ", tasks)
+
+        self.assertIs(action, False)
+        prompt.assert_not_called()
+        self.assertIn("una", output)
 
     def test_dot_number_marks_a_task_as_in_progress(self):
         tasks = self.make_tasks("una\n")
@@ -177,13 +201,6 @@ class ParseCharsTests(MainModuleTestCase):
 
         self.assertIs(action, False)
         self.assertIn("## proyecto", self.tasks_file.read_text(encoding="utf-8"))
-
-    def test_plain_text_is_confirmed_as_an_action(self):
-        tasks = self.make_tasks()
-
-        action, _ = self.parse("revisar informe", tasks)
-
-        self.assertEqual(action, "[+] revisar informe")
 
 
 class CliProcessTests(unittest.TestCase):
@@ -234,6 +251,14 @@ class CliProcessTests(unittest.TestCase):
         _, rows, _ = self.run_cli(["--silent"], "")
 
         self.assertEqual(rows, [])
+
+    def test_plain_text_adds_a_task_and_star_registers_an_action(self):
+        stdout, rows, tasks_text = self.run_cli([], "Nueva tarea\n*Hecho algo\ns\n")
+
+        self.assertIn("Nueva tarea", tasks_text)
+        self.assertNotIn("Hecho algo", tasks_text)
+        self.assertIn("[+] Hecho algo", [row[1] for row in rows])
+        self.assertIn("has registrado 'Hecho algo'", stdout)
 
     def test_hash_appends_a_heading_to_the_tasks_file(self):
         _, _, tasks_text = self.run_cli([], "#proyecto\n")

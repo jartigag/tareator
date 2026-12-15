@@ -115,7 +115,11 @@ def confirm_action(action, dtime):
 def parse_chars(opt, t):
     action = False
     if opt[0]=="*":
-        t.add_task( opt[1:].strip())
+        text = opt[1:].strip()
+        if text:
+            action = confirm_action( text, now )
+        else:
+            t.read_tasks_file()
     elif opt[0]==".":
         if opt[1:].isdigit():
             if int(opt[1:])<len(t.tasks):
@@ -138,7 +142,7 @@ def parse_chars(opt, t):
         else:
             t.add_tasks_title( opt[1:].strip() )
     else:
-        action = confirm_action( opt, now )
+        t.add_task( opt.strip() )
     return action
 
 if __name__ == '__main__':

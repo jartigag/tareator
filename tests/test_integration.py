@@ -157,7 +157,7 @@ class TareatorCliIntegrationTests(unittest.TestCase):
             tasks_file = Path(directory) / "tasks.todotxt"
             tasks_file.write_text("", encoding="utf-8")
 
-            self.run_cli(tasks_file, "*Escribir pruebas\n0\n")
+            self.run_cli(tasks_file, "Escribir pruebas\n0\n")
 
             tasks_text = tasks_file.read_text(encoding="utf-8")
             self.assertIn("x ", tasks_text)
@@ -181,7 +181,7 @@ class TareatorCliIntegrationTests(unittest.TestCase):
             tasks_file = Path(directory) / "tasks.todotxt"
             tasks_file.write_text("", encoding="utf-8")
 
-            process = self.run_cli(tasks_file, "Revisar informe #clientes\ns\n")
+            process = self.run_cli(tasks_file, "*Revisar informe #clientes\ns\n")
 
             register_file = Path(directory) / "register.tasks.csv"
             self.assertTrue(register_file.exists())

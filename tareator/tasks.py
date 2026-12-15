@@ -14,9 +14,9 @@ def todotxt_sort(lines, key=None):
     return sorted(lines, key=sort_key)
 
 basic_taskscommands = f"""
-{bold('lo que acabo de hacer')}       añade "lo que acabo de hacer" al registro de acciones
+{bold('una tarea pendiente')}         añade "una tarea pendiente" a la lista de tareas
 
-{bold('*una tarea pendiente')}        añade "una tarea pendiente" a la lista de tareas
+{bold('*lo que acabo de hacer')}      añade "lo que acabo de hacer" al registro de acciones
 {bold('1')}                           marca la tarea pendiente 1 como hecha
 {bold('.5')}                          marca la tarea 5 como en progreso (si había otra en progreso, esa vuelve a pendiente)"""
 

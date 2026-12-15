@@ -543,6 +543,21 @@ test("# adds a project entry that is not listed as a task", () => {
   assert.ok(app.screen().every((line) => !line.includes("proyecto")));
 });
 
+test("projects added with # are kept after reloading the page", () => {
+  const app = createWebApp();
+  app.type("#proyecto\r");
+
+  const restored = createWebApp({ storage: app.storage });
+  restored.type("\r");
+
+  assert.deepEqual(
+    restored.state().entries.filter((entry) => entry.type === "project"),
+    [{ type: "project", text: "proyecto" }],
+  );
+  assert.equal(tasksOf(restored).length, 3);
+  assert.ok(restored.screen().every((line) => !line.includes("proyecto")));
+});
+
 test("/registro prints the register and /deshacer removes the last action", () => {
   const app = createWebApp();
   app.type("/registro\r");
@@ -807,6 +822,7 @@ test("stored data is normalized and corrupt storage falls back to the defaults",
       JSON.stringify({
         entries: [
           { text: "  con espacios  ", status: "wip" },
+          { type: "project", text: "  proyecto  " },
           { text: "estado raro", status: "otro" },
           { text: "hecha", status: "done", doneDate: "2026-12-01" },
           { text: "fecha rota", status: "done", doneDate: "ayer" },
@@ -833,6 +849,10 @@ test("stored data is normalized and corrupt storage falls back to the defaults",
       ["hecha", "done", "2026-12-01"],
       ["fecha rota", "done", ""],
     ],
+  );
+  assert.deepEqual(
+    app.state().entries.filter((entry) => entry.type === "project"),
+    [{ type: "project", text: "proyecto" }],
   );
   assert.deepEqual(app.state().register, [{ timestamp: "2026-12-01T10:00:00", action: "[+] a" }]);
 
