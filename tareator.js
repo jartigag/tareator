@@ -428,6 +428,7 @@
         line-height: ${ROW_HEIGHT_EM}em !important;
         margin-left: 1ch !important;
         overflow: hidden !important;
+        white-space: normal !important;
       }
       x-row span {
         line-height: inherit !important;
@@ -475,7 +476,7 @@
 
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
-      taskMenu.style.left = "0";
+      taskMenu.style.left = `-${2 * characterWidth}px`;
       taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
