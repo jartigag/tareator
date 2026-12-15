@@ -1,3 +1,9 @@
+/**
+ * Interfaz web de tareator: una terminal hterm que reproduce la CLI en el navegador.
+ *
+ * Las tareas y el registro de acciones se guardan en `localStorage` y pueden
+ * importarse y exportarse como ficheros `.todotxt`.
+ */
 (function () {
   "use strict";
 
@@ -20,8 +26,14 @@
   const GRAY = "\x1b[38;5;242m"; // #6c6c6c
   const RESET = "\x1b[0m";
 
-  // mide la tinta de un texto en un canvas con fuente de 100px:
-  // lado visible y centro vertical sobre la línea base
+  /**
+   * Mide la tinta de un texto dibujado en un canvas con fuente de 100px.
+   *
+   * @param {string} text Texto (o emoji) que se mide.
+   * @param {string} family Lista de familias tipográficas (`font-family`).
+   * @returns {{size: number, center: number}} Lado visible en px (mayor de ancho y alto)
+   *   y centro vertical de la tinta sobre la línea base, ambos para fuente de 100px.
+   */
   function inkBox(text, family) {
     const side = 300;
     const baseline = 200;
@@ -66,10 +78,27 @@
     register: [],
   };
 
+  /**
+   * Copia profunda de un valor serializable en JSON.
+   *
+   * @template T
+   * @param {T} value Valor que se copia.
+   * @returns {T} Copia independiente.
+   */
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
 
+  /**
+   * Valida y normaliza el estado leído de `localStorage`.
+   *
+   * Descarta entradas sin texto, sustituye los estados desconocidos por `to-do` y
+   * conserva `doneDate` solo si es una fecha `yyyy-mm-dd`.
+   *
+   * @param {{entries: Array, register: Array}} value Estado guardado.
+   * @returns {{entries: Array, register: Array}} Estado normalizado.
+   * @throws {Error} Si el formato no es el esperado.
+   */
   function normalizeState(value) {
     if (!value || !Array.isArray(value.entries) || !Array.isArray(value.register)) {
       throw new Error("Formato de datos inválido");
@@ -102,6 +131,11 @@
     return { entries, register };
   }
 
+  /**
+   * Carga el estado guardado en el navegador; si no hay o es inválido, usa el de ejemplo.
+   *
+   * @returns {{entries: Array, register: Array}} Estado de la aplicación.
+   */
   function loadState() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -112,10 +146,21 @@
     }
   }
 
+  /**
+   * Guarda el estado en `localStorage`.
+   *
+   * @param {{entries: Array, register: Array}} state Estado de la aplicación.
+   */
   function saveState(state) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }
 
+  /**
+   * Formatea una fecha como `yyyy-mm-ddTHH:MM:SS` (hora local), como el registro de la CLI.
+   *
+   * @param {Date} now Momento que se formatea.
+   * @returns {string} Marca de tiempo.
+   */
   function timestampFor(now) {
     const date = [
       now.getFullYear(),
@@ -125,6 +170,12 @@
     return `${date}T${now.toTimeString().slice(0, 8)}`;
   }
 
+  /**
+   * Clave con la que se ordena una tarea: su línea en formato todo.txt.
+   *
+   * @param {{text: string, status: string, doneDate?: string}} entry Tarea.
+   * @returns {string} Línea todo.txt de la tarea (`x fecha texto`, `[/] texto` o `texto`).
+   */
   function taskSortKey(entry) {
     if (entry.status === "done") {
       return `x ${entry.doneDate || timestampFor(new Date()).slice(0, 10)} ${entry.text}`;
@@ -135,6 +186,12 @@
     return entry.text;
   }
 
+  /**
+   * Tareas en el orden en que se muestran (ordenadas sin distinguir mayúsculas).
+   *
+   * @param {{entries: Array}} state Estado de la aplicación.
+   * @returns {Array<{entry: Object}>} Tareas; el número que ve la persona es su posición.
+   */
   function displayedTasks(state) {
     return state.entries
       .map((entry) => ({ entry }))
@@ -152,6 +209,14 @@
       });
   }
 
+  /**
+   * Líneas que se imprimen para mostrar la lista de tareas.
+   *
+   * Empieza con una línea vacía; las completadas salen en gris.
+   *
+   * @param {{entries: Array}} state Estado de la aplicación.
+   * @returns {string[]} Líneas de la lista.
+   */
   function taskList(state) {
     const tasks = displayedTasks(state);
     const lines = [""];
@@ -165,6 +230,11 @@
     return lines;
   }
 
+  /**
+   * Líneas de la ayuda corta (`h`).
+   *
+   * @returns {string[]} Líneas de texto.
+   */
   function helpText() {
     return [
       'la herramienta "tareator" responde interactivamente a lo que escribas. por ejemplo:',
@@ -179,6 +249,11 @@
     ];
   }
 
+  /**
+   * Líneas de la ayuda detallada (`hh`), que incluye la corta.
+   *
+   * @returns {string[]} Líneas de texto.
+   */
   function detailedHelpText() {
     return [
       "tareator v3.1, de @jartigag (https://github.com/jartigag/tareator)",
@@ -195,6 +270,18 @@
     ];
   }
 
+  /**
+   * Cambia el estado de una tarea (`done` o `wip`).
+   *
+   * Solo puede haber una tarea en progreso: si se marca otra, la anterior vuelve a `to-do`.
+   *
+   * @param {{entries: Array}} state Estado de la aplicación.
+   * @param {number} displayedIndex Número de la tarea tal y como se muestra.
+   * @param {"done"|"wip"} status Estado nuevo.
+   * @param {Date} now Momento del cambio.
+   * @returns {{lines: string[], action?: string}} Líneas que se imprimen y, si procede,
+   *   la acción que se debe anotar en el registro.
+   */
   function setStatus(state, displayedIndex, status, now) {
     const tasks = displayedTasks(state);
     if (!Number.isInteger(displayedIndex) || !tasks[displayedIndex]) {
@@ -239,10 +326,24 @@
     };
   }
 
+  /**
+   * Hora local en formato `HH:MM:SS`.
+   *
+   * @param {Date} [now] Momento que se formatea.
+   * @returns {string} Hora.
+   */
   function timeOfDay(now) {
     return now.toTimeString().slice(0, 8);
   }
 
+  /**
+   * Anota una acción en el registro.
+   *
+   * @param {{entries: Array, register: Array}} state Estado de la aplicación.
+   * @param {string} action Texto de la acción.
+   * @param {Date} now Momento en que se registra.
+   * @returns {string[]} Líneas que se imprimen.
+   */
   function registerAction(state, action, now) {
     state.register.push({ timestamp: timestampFor(now), action: `[+] ${action}` });
     return [
@@ -251,6 +352,19 @@
     ];
   }
 
+  /**
+   * Interpreta lo escrito en el prompt.
+   *
+   * Cubre la ayuda (`h`, `hh`), las acciones (`*texto`), los proyectos (`#nombre`), los
+   * números (completar), `.N` (en progreso), `/registro`, `/clear`, `/deshacer` y el
+   * texto libre (nueva tarea pendiente).
+   *
+   * @param {{entries: Array, register: Array}} state Estado de la aplicación (se modifica).
+   * @param {string} command Texto escrito.
+   * @param {Date} now Momento en que se escribió.
+   * @returns {string[]|{pendingConfirmation: {prompt: string, confirm: Function, reject: string[]}}}
+   *   Líneas que se imprimen, o una confirmación pendiente.
+   */
   function commandResult(state, command, now) {
     if (!command) {
       return taskList(state);
@@ -338,6 +452,15 @@
     return taskList(state);
   }
 
+  /**
+   * Convierte el contenido de un fichero todo.txt en tareas.
+   *
+   * Ignora líneas vacías y comentarios (`#`). Reconoce `[/] texto` (en progreso) y
+   * `x [fecha] texto` (completada).
+   *
+   * @param {string} text Contenido del fichero.
+   * @returns {Array<{type: "task", text: string, status: string, doneDate?: string}>} Tareas.
+   */
   function parseTodoTxt(text) {
     const entries = [];
 
@@ -381,6 +504,12 @@
     return entries;
   }
 
+  /**
+   * Serializa las tareas en formato todo.txt (una por línea).
+   *
+   * @param {{entries: Array}} state Estado de la aplicación.
+   * @returns {string} Contenido del fichero, o cadena vacía si no hay tareas.
+   */
   function todoTxtFor(state) {
     const today = timestampFor(new Date()).slice(0, 10);
     const tasks = state.entries
@@ -398,6 +527,11 @@
     return tasks ? `${tasks}\n` : "";
   }
 
+  /**
+   * Descarga las tareas como `tareator-yyyy-mm-dd.todotxt`.
+   *
+   * @param {{entries: Array}} state Estado de la aplicación.
+   */
   function downloadTodoTxt(state) {
     const blob = new Blob([todoTxtFor(state)], {
       type: "text/plain;charset=utf-8",
@@ -410,6 +544,11 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
+  /**
+   * Fija en un documento el alto y el margen de las filas de hterm (una sola vez).
+   *
+   * @param {Document} targetDocument Documento de la página o del iframe de hterm.
+   */
   function applyRowStyles(targetDocument) {
     if (!targetDocument || targetDocument.getElementById("tareator-row-style")) {
       return;
@@ -437,6 +576,12 @@
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
   }
 
+  /**
+   * Crea el controlador que une el estado, el terminal hterm y el menú de emojis.
+   *
+   * @returns {{initialize: Function, importFile: Function, pasteFromClipboard: Function,
+   *   toggleTaskMenu: Function, send: Function, exportState: Function}} API del controlador.
+   */
   function createTerminalController() {
     let state = loadState();
     let line = "";
@@ -448,6 +593,11 @@
     let listShown = false;
     let marksVisible = false;
 
+    /**
+     * Dibuja (o vacía) los botones emoji superpuestos a cada tarea de la lista.
+     *
+     * Solo se pintan mientras el menú está visible y el terminal muestra la lista.
+     */
     function renderTaskMenu() {
       taskMenu.replaceChildren();
       taskMenuToggle.disabled = !listShown;
@@ -511,6 +661,11 @@
       }
     }
 
+    /**
+     * Escribe texto en el terminal como si lo tecleara la persona (el `\n` equivale a Intro).
+     *
+     * @param {string} text Texto que se envía.
+     */
     function send(text) {
       if (io) {
         onPaste(text);
@@ -518,6 +673,9 @@
       }
     }
 
+    /**
+     * Muestra u oculta los botones emoji de las tareas.
+     */
     function toggleTaskMenu() {
       if (taskMenuToggle.disabled) {
         return;
@@ -527,15 +685,33 @@
       renderTaskMenu();
     }
 
+    /**
+     * Cambia el estado de una tarea simulando el comando correspondiente.
+     *
+     * @param {number} index Número de la tarea tal y como se muestra.
+     * @param {boolean} [markDone=false] `true` para completarla; `false` para ponerla en progreso.
+     * @returns {string} Emoji del estado nuevo.
+     */
     function selectTask(index, markDone = false) {
       send(`${markDone ? "" : "."}${index}\n`);
       return EMOJI_MARKS[markDone ? "done" : "wip"];
     }
 
+    /**
+     * Borra la pantalla del terminal y coloca el cursor arriba a la izquierda.
+     */
     function clearTerminal() {
       io.print("\x1b[2J\x1b[H");
     }
 
+    /**
+     * Columnas que ocupa un texto en el terminal.
+     *
+     * Ignora las secuencias de color ANSI y cuenta dos columnas para los caracteres anchos.
+     *
+     * @param {string} rawText Texto que se mide.
+     * @returns {number} Número de columnas.
+     */
     function columnsOf(rawText) {
       const text = rawText.replace(/\x1b\[[0-9;]*m/g, "");
       const wideCharacters =
@@ -543,6 +719,11 @@
       return text.length + wideCharacters.length;
     }
 
+    /**
+     * Ensancha el terminal si `text` no cabe en una sola fila.
+     *
+     * @param {string} text Línea que se va a escribir.
+     */
     function ensureTerminalWidth(text) {
       const requiredWidth = columnsOf(text) + 1;
       if (requiredWidth > terminal.screenSize.width) {
@@ -550,6 +731,13 @@
       }
     }
 
+    /**
+     * Sustituye el contenido del terminal por `lines`.
+     *
+     * También detecta si se está mostrando la lista de tareas para actualizar el menú de emojis.
+     *
+     * @param {string[]} lines Líneas que se imprimen.
+     */
     function write(lines) {
       for (const lineText of lines) {
         ensureTerminalWidth(lineText);
@@ -565,6 +753,9 @@
       renderTaskMenu();
     }
 
+    /**
+     * Imprime el mensaje del prompt (`qué estás haciendo?`) y el indicador `>> `.
+     */
     function prompt() {
       const promptText = "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)";
       ensureTerminalWidth(promptText);
@@ -572,6 +763,11 @@
       io.print(">> ");
     }
 
+    /**
+     * Aplica el resultado de un comando: imprime líneas o inicia una confirmación.
+     *
+     * @param {string[]|{pendingConfirmation: Object}} result Resultado de `commandResult`.
+     */
     function applyResult(result) {
       if (Array.isArray(result)) {
         write(result);
@@ -581,6 +777,12 @@
       }
     }
 
+    /**
+     * Ejecuta la línea escrita (o responde a una confirmación pendiente) y guarda el estado.
+     *
+     * @param {string} input Línea escrita.
+     * @param {Date} now Momento en que se escribió.
+     */
     function execute(input, now) {
       if (pendingConfirmation) {
         const answer = input.toLowerCase();
@@ -597,6 +799,11 @@
       }
     }
 
+    /**
+     * Procesa una tecla: Intro ejecuta la línea, retroceso borra y el resto se añade a la línea.
+     *
+     * @param {string} value Tecla recibida de hterm.
+     */
     function onKeystroke(value) {
       if (value === "\r") {
         io.println("");
@@ -615,17 +822,33 @@
       }
     }
 
+    /**
+     * Procesa texto pegado como si se hubiera tecleado (los saltos de línea ejecutan la línea).
+     *
+     * @param {string} value Texto pegado.
+     */
     function onPaste(value) {
       for (const character of value.replace(/\r\n?/g, "\n")) {
         onKeystroke(character === "\n" ? "\r" : character);
       }
     }
 
+    /**
+     * Instala copiar/pegar y el foco del teclado móvil en la página y en los iframes de hterm.
+     *
+     * @param {HTMLElement} terminalContainer Contenedor del terminal.
+     */
     function installClipboardHandlers(terminalContainer) {
       const observedDocuments = new WeakSet();
       const observedFrames = new WeakSet();
       const observedKeyboardDocuments = new WeakSet();
 
+      /**
+       * Indica si un evento de portapapeles proviene del terminal.
+       *
+       * @param {Event} event Evento `copy` o `paste`.
+       * @returns {boolean} `true` si el origen es el terminal.
+       */
       function isTerminalEvent(event) {
         return (event.composedPath?.() || [event.target]).some((target) =>
           target === terminalContainer ||
@@ -633,6 +856,11 @@
         );
       }
 
+      /**
+       * Da el foco al `textarea` oculto de hterm para que aparezca el teclado en móviles.
+       *
+       * @param {Document} targetDocument Documento que contiene el terminal.
+       */
       function focusMobileTextarea(targetDocument) {
         const screen = targetDocument.querySelector('x-screen[role="textbox"]');
         const textarea = screen?.querySelector("textarea");
@@ -643,6 +871,11 @@
         textarea.focus({ preventScroll: true });
       }
 
+      /**
+       * Enfoca el `textarea` al tocar el terminal (una sola vez por documento).
+       *
+       * @param {Document} targetDocument Documento que contiene el terminal.
+       */
       function bindMobileKeyboard(targetDocument) {
         if (!targetDocument || observedKeyboardDocuments.has(targetDocument)) {
           return;
@@ -662,6 +895,11 @@
         }, { capture: true });
       }
 
+      /**
+       * Prepara un documento: estilos de fila, teclado móvil y manejadores de copiar y pegar.
+       *
+       * @param {Document|null} targetDocument Documento de la página o de un iframe.
+       */
       function bindClipboardDocument(targetDocument) {
         if (!targetDocument) {
           return;
@@ -698,6 +936,9 @@
         }
       }
 
+      /**
+       * Prepara los iframes de hterm que existan o aparezcan en la página.
+       */
       function bindTerminalFrames() {
         const frames = new Set([
           ...terminalContainer.querySelectorAll("iframe"),
@@ -724,6 +965,13 @@
       });
     }
 
+    /**
+     * Pega el contenido del portapapeles en el terminal (botón «Pegar»).
+     *
+     * Avisa si el navegador no permite leer el portapapeles.
+     *
+     * @returns {Promise<void>}
+     */
     async function pasteFromClipboard() {
       const clipboard = window.navigator?.clipboard;
       if (!clipboard?.readText) {
@@ -746,6 +994,11 @@
       }
     }
 
+    /**
+     * Crea el terminal hterm, ajusta el alto de las filas e imprime la lista de tareas.
+     *
+     * @param {{Terminal: Function}} htermModule Módulo `hterm/terminal`.
+     */
     function initialize(htermModule) {
       terminal = new htermModule.Terminal();
       const port = terminal.scrollPort_;
@@ -774,6 +1027,11 @@
       prompt();
     }
 
+    /**
+     * Sustituye las tareas por las de un fichero `.todotxt` (se conservan los proyectos).
+     *
+     * @param {File|undefined} file Fichero elegido.
+     */
     function importFile(file) {
       if (!file) {
         return;
