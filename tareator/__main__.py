@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
 
+"""Punto de entrada de la CLI de tareator (`python -m tareator [fichero] [-s] [register2echo]`).
+
+Muestra la lista de tareas, lee lo que escribe la persona usuaria y lo interpreta:
+marcar tareas, añadir tareas, registrar acciones o ejecutar comandos (`/commit`,
+`/registro`...). Cada acción se anota en `register*.csv`.
+"""
+
 __version__ = "3.1"
 __author__ = "@jartigag"
 __url__ = "https://github.com/jartigag/tareator"
@@ -22,6 +29,21 @@ tasks_file = sys.argv[1] if len(sys.argv)>1 else 'readme.todotxt'
 register_file = path.join( path.dirname(tasks_file), 'register{}.csv'.format( '' if len(sys.argv)==1 else '.'+path.splitext(path.basename(tasks_file))[0]) )
 
 def init(silent_flag=False, publisher_function='register2shptime'):
+    """Prepara los ficheros de trabajo y lee las opciones de la línea de comandos.
+
+    Crea `tasks_file` y `register_file` si no existen y, salvo con `-s/--silent`,
+    registra la apertura de la sesión (`--open tareator--`).
+
+    Args:
+        silent_flag: valor inicial de la opción silenciosa (también se activa con
+            `-s`/`--silent` en `sys.argv`).
+        publisher_function: publicador por defecto (`register2echo` si se indica en
+            `sys.argv`).
+
+    Returns:
+        Tupla `(marks, silent_flag, publisher_function)`; `marks` asocia cada estado
+        de tarea (`done`, `wip`, `to-do`) con su marca (`[x]`, `[/]`, `[ ]`).
+    """
     open(tasks_file,'a+').close() # touch
     open(register_file,'a+').close() # touch
 
@@ -49,6 +71,11 @@ def init(silent_flag=False, publisher_function='register2shptime'):
     return marks, silent_flag, publisher_function
 
 def help_msg(publisher_function):
+    """Imprime la ayuda corta: comandos básicos de tareas y de timetracker.
+
+    Args:
+        publisher_function: nombre del publicador que se muestra en `/commit`.
+    """
     print(f"""la herramienta "tareator" responde interactivamente a lo que escribas. por ejemplo:
 {basic_taskscommands}
 {timetracker_commands(publisher_function)}
@@ -57,6 +84,11 @@ escribe 'hh' para mostrar la ayuda más detallada.
 """)
 
 def hhelp_msg(publisher_function):
+    """Imprime la ayuda detallada (`hh`): funcionamiento, ficheros y todos los comandos.
+
+    Args:
+        publisher_function: nombre del publicador que se muestra en `/commit`.
+    """
     print(f"""
 tareator v{__version__}, de {__author__} ({__url__})
 -----
@@ -97,12 +129,30 @@ las tareas usan el formato todo.txt: las pendientes van en texto plano, las comp
 """)
 
 def write_register_file(action, dtime):
+    """Añade una fila `fecha,acción` al final de `register_file`.
+
+    Args:
+        action: texto de la acción (por ejemplo `[x] tarea` o `--open tareator--`).
+        dtime: momento en que se realizó; se guarda en formato ISO 8601.
+    """
     with open(register_file,"a",newline='') as f: # if newline='' is not specified, newlines embedded inside quoted fields will not be interpreted correctly [..]
                                                   # https://docs.python.org/3/library/csv.html#id3
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow([dtime.isoformat(), action])
 
 def confirm_action(action, dtime):
+    """Pide confirmación para registrar `action` en el registro de acciones.
+
+    Se acepta con `s`, `y` o Intro. Al confirmar recarga la lista de tareas (usa el
+    objeto global `t`) e informa de la hora.
+
+    Args:
+        action: texto de la acción que se quiere registrar.
+        dtime: momento en que se escribió la acción.
+
+    Returns:
+        `"[+] <acción>"` si se confirma; `False` si se descarta.
+    """
     confirmation = input(f"registrar acción '{action}'? [S/n]").lower()
     if confirmation.startswith('s') or confirmation.startswith('y') or confirmation=="":
         t.read_tasks_file()
@@ -113,6 +163,23 @@ def confirm_action(action, dtime):
         return False
 
 def parse_chars(opt, t):
+    """Interpreta una entrada de texto libre (que no es un comando ni un número).
+
+    - `*texto`: añade una tarea pendiente.
+    - `.N`: marca la tarea N como en progreso.
+    - `#título`: añade un encabezado a la lista de tareas.
+    - cualquier otro texto: se ofrece registrarlo como acción.
+
+    Usa la variable global `now`, definida en el bucle principal.
+
+    Args:
+        opt: entrada de la persona usuaria (más de un carácter).
+        t: objeto `Tasks` sobre el que se actúa.
+
+    Returns:
+        El texto que debe escribirse en el registro, o `False` si no hay nada que
+        registrar.
+    """
     action = False
     if opt[0]=="*":
         t.add_task( opt[1:].strip())

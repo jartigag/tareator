@@ -1,19 +1,44 @@
+"""Publicación de las acciones registradas en un time-tracker (`/commit`)."""
+
 import csv
 import string
 from os import system
 from datetime import datetime, timedelta
 
 def register2echo(project, note, start_time, end_time):
+    """Publicador de demostración: devuelve un comando `echo` con la nota y su intervalo.
+
+    Args:
+        project: alias del proyecto, o falsy si no hay.
+        note: texto de la acción.
+        start_time: inicio del intervalo.
+        end_time: fin del intervalo.
+
+    Returns:
+        El comando de shell que se escribirá en `commit.tmp`.
+    """
     s, e = ( datetime.strftime(x, '%H:%M') if x.date()==datetime.today().date() else x.isoformat() for x in [start_time, end_time] )  # if today, just time. else, isoformat
     return f'''echo "{note} from {s} to {e}{ ' #'+project if project else '' }"'''
 
 def register2shptime(project, note, start_time, end_time):
+    """Publicador de `shptime`: devuelve el comando `shptime add` para la acción.
+
+    Args:
+        project: alias del proyecto; si no hay se usa `Otros`.
+        note: texto de la acción.
+        start_time: inicio del intervalo.
+        end_time: fin del intervalo.
+
+    Returns:
+        El comando de shell que se escribirá en `commit.tmp`.
+    """
     if not project:
         project = 'Otros' # project by default
     s, e = ( datetime.strftime(x, '%H:%M') if x.date()==datetime.today().date() else x.isoformat() for x in [start_time, end_time] )  # if today, just time. else, isoformat
     return f'shptime add -n {project} -t "{note}" -s {s} -e {e}'
 
 def push_commit():
+    """Ejecuta `commit.tmp` con `sh` y lo borra."""
     try:
         system("sh commit.tmp")
         system("rm commit.tmp")
@@ -33,6 +58,14 @@ def alias_from_text(text):
         return False
 
 def get_interval_hours():
+    """Lee los intervalos de la jornada laboral de `intervals.template`.
+
+    Cada línea no vacía y que no empiece por `#` tiene el formato `HH:MM-HH:MM`. Si el
+    fichero no existe o es inválido, se usa el intervalo por defecto (09:00-17:00).
+
+    Returns:
+        Lista de intervalos `[inicio, fin]` (objetos `datetime.time`).
+    """
     intervals = []
     try:
         with open("intervals.template") as intf:
@@ -52,6 +85,17 @@ def round_time(t):
     return rounded_t
 
 def dump_commit(actions, publisher_function):
+    """Escribe `commit.tmp` repartiendo las acciones en los intervalos de la jornada.
+
+    Para cada día, las acciones (de la más reciente a la más antigua) se ordenan
+    cronológicamente y cada una ocupa desde el final de la anterior hasta su propia
+    hora, redondeada al cuarto de hora, sin salirse de los intervalos definidos.
+
+    Args:
+        actions: lista de `[datetime, texto]` desde la más reciente.
+        publisher_function: nombre de la función que da formato a cada línea
+            (`register2shptime` o `register2echo`).
+    """
     intervals = get_interval_hours()
     days = sorted(set( a[0].date() for a in actions ))
 
@@ -91,8 +135,19 @@ def dump_commit(actions, publisher_function):
                         break
 
 def edit_commit(dtime, register_file, publisher_function):
+    """Prepara el commit con las acciones registradas desde el último commit.
+
+    Vuelca las acciones en `commit.tmp`, lo abre en el editor, lo ejecuta y añade
+    `--committed until here--` al registro. Si no hay nada nuevo, lo indica.
+
+    Args:
+        dtime: momento del commit.
+        register_file: ruta del CSV con el registro de acciones.
+        publisher_function: nombre de la función publicadora.
+    """
     actions = []
     def commit():
+        """Genera, edita y publica `commit.tmp` y marca el registro como publicado."""
         dump_commit(actions, publisher_function)
         system( "editor commit.tmp" )
         push_commit()

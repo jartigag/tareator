@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 
+"""Convierte tareas Markdown (Obsidian Tasks / TaskForge) a todo.txt desde la entrada estándar, y viceversa con `--to-md`."""
+
 import sys
 import re
 import argparse
 from datetime import datetime, date
 
 def parse_date(date_str: str) -> date:
+    """Convierte una cadena `yyyy-mm-dd` en una fecha."""
     return datetime.strptime(date_str, "%Y-%m-%d").date()
 
 def parse_dataview(text: str) -> tuple[str, date | None, str, date | None]:
+    """Extrae los metadatos en formato Dataview (`[campo:: valor]`) de una tarea.
+
+    Returns:
+        Tupla `(texto, fecha de finalización, prioridad, fecha de creación)`; el
+        texto ya no incluye los metadatos extraídos y las fechas son `None` si faltan.
+    """
     completion_date: date | None = None
     priority: str = ""
     creation_date: date | None = None
@@ -48,6 +57,12 @@ def parse_dataview(text: str) -> tuple[str, date | None, str, date | None]:
     return text, completion_date, priority, creation_date
 
 def parse_emoji(text: str) -> tuple[str, date | None, str, date | None]:
+    """Extrae los metadatos en formato de emojis (✅, ➕, 📅, ⏳, 🛫, prioridades) de una tarea.
+
+    Returns:
+        Tupla `(texto, fecha de finalización, prioridad, fecha de creación)`; el
+        texto ya no incluye los metadatos extraídos y las fechas son `None` si faltan.
+    """
     completion_date: date | None = None
     priority: str = ""
     creation_date: date | None = None
@@ -86,6 +101,15 @@ def parse_emoji(text: str) -> tuple[str, date | None, str, date | None]:
     return text, completion_date, priority, creation_date
 
 def convert_line(line: str, dataview_mode: bool = False) -> str | None:
+    """Convierte una línea Markdown (`- [ ]` o `- [x]`) a una línea todo.txt.
+
+    Args:
+        line: línea de entrada.
+        dataview_mode: si es `True`, lee metadatos Dataview en vez de emojis.
+
+    Returns:
+        La línea en formato todo.txt, o `None` si no es una tarea Markdown.
+    """
     # check if the line is a valid markdown task (- [ ] or - [x])
     task_match = re.match(r"^\s*-\s+\[([ xX])\]\s+(.*)$", line)
     if not task_match:
@@ -120,6 +144,15 @@ def convert_line(line: str, dataview_mode: bool = False) -> str | None:
         return f"{priority}{crea_str}{text}".strip()
 
 def todotxt_to_md(line: str, dataview_mode: bool = False) -> str | None:
+    """Convierte una línea todo.txt a una tarea Markdown.
+
+    Args:
+        line: línea de entrada.
+        dataview_mode: si es `True`, escribe los metadatos como Dataview en vez de emojis.
+
+    Returns:
+        La tarea en Markdown, o `None` si la línea está vacía.
+    """
     raw = line.strip()
     if not raw:
         return None

@@ -1,13 +1,24 @@
+"""Lista de tareas: lectura y escritura de ficheros todo.txt y Markdown, y marcas de estado."""
+
 from datetime import date, datetime
 from os import path
 
-def bold(text): return f"\033[1m{text}\033[0m"
-def red(text): return f"\033[1;31m{text}\033[0m"
-def green(text): return f"\033[1;32m{text}\033[0m"
+def bold(text):
+    """Devuelve `text` en negrita (secuencias ANSI)."""
+    return f"\033[1m{text}\033[0m"
+
+def red(text):
+    """Devuelve `text` en rojo y negrita (secuencias ANSI)."""
+    return f"\033[1;31m{text}\033[0m"
+
+def green(text):
+    """Devuelve `text` en verde y negrita (secuencias ANSI)."""
+    return f"\033[1;32m{text}\033[0m"
 
 def todotxt_sort(lines, key=None):
     """Sort raw todo.txt lines case-insensitively, like the CLI's ``sort -f -k2``."""
     def sort_key(line):
+        """Clave de ordenación: el texto de la línea sin saltos de línea y sin distinguir mayúsculas."""
         text = line if key is None else key(line)
         return text.rstrip('\r\n').casefold()
 
@@ -25,7 +36,26 @@ advanced_taskscommands = f"""
 {bold('@contexto')}                   etiqueta una tarea con un contexto"""
 
 class Tasks:
+    """Lista de tareas almacenada en un fichero todo.txt (o Markdown si termina en `.md`).
+
+    Attributes:
+        tasks_file: ruta del fichero de tareas.
+        markdown_mode: `True` si el fichero es Markdown (solo cuentan las líneas `- [ ]`).
+        marks: marcas de estado (`done`, `wip`, `to-do`) que se imprimen junto a cada tarea.
+        tasks: tareas leídas, en el orden del fichero; cada una es un diccionario
+            con las claves `task` y `status`.
+        task_line_indexes: línea del fichero en la que está cada tarea de `tasks`.
+        displayed_task_indexes: índices de `tasks` en el orden en que se muestran
+            (ordenados como `sort -f`); el número que ve la persona usuaria es la
+            posición en esta lista.
+    """
     def __init__(self, tasks_file, marks):
+        """Crea la lista y lee el fichero (imprimiéndola).
+
+        Args:
+            tasks_file: ruta del fichero de tareas.
+            marks: marcas de estado de las tareas.
+        """
         self.tasks_file = tasks_file
         self.markdown_mode = path.splitext(tasks_file)[1].lower() == '.md'
         self.marks = marks
@@ -35,6 +65,12 @@ class Tasks:
         self.read_tasks_file()
 
     def read_tasks_file(self):
+        """Lee `tasks_file`, actualiza `tasks` e imprime la lista numerada.
+
+        Se ignoran las líneas vacías y las que empiezan por `#`. Reconoce `x [fecha]
+        texto` (completada), `[/] texto` (en progreso) y los formatos Markdown
+        `- [x]`, `- [/]` y `- [ ]`; cualquier otra línea es una tarea pendiente.
+        """
         self.tasks.clear()
         self.task_line_indexes = []
         self.displayed_task_indexes = []
@@ -91,6 +127,14 @@ class Tasks:
         print()
 
     def write_tasks_file(self, new_task = {'task': '', 'status': ''}):
+        """Escribe en `tasks_file` el estado actual de `tasks` y, opcionalmente, una tarea nueva.
+
+        Solo se reescriben las líneas que contienen tareas; el resto del fichero se
+        conserva. En Markdown se mantiene la sangría.
+
+        Args:
+            new_task: tarea que se añade al final del fichero (si su `task` no está vacío).
+        """
         with open(self.tasks_file, encoding='utf-8') as inf:
             lines = inf.readlines()
 
@@ -125,11 +169,25 @@ class Tasks:
             outf.writelines(lines)
 
     def add_task(self, task):
+        """Añade una tarea pendiente al final del fichero y recarga la lista.
+
+        Args:
+            task: texto de la tarea.
+        """
         new_task = {'task': task, 'status': "to-do"}
         self.write_tasks_file(new_task)
         self.read_tasks_file()
 
     def mark_as_done(self, i, dtime):
+        """Marca como completada la tarea que se muestra con el número `i`.
+
+        Args:
+            i: número de la tarea tal y como se muestra.
+            dtime: momento en que se marca (para el mensaje).
+
+        Returns:
+            `"[x] <tarea>"` para el registro de acciones, o `False` si ya estaba completada.
+        """
         task = self.tasks[self.displayed_task_indexes[i]]
         if task['status'] != "done":
             task['status'] = "done"
@@ -142,6 +200,18 @@ class Tasks:
             return False
 
     def mark_as_wip(self, i, dtime):
+        """Marca como en progreso la tarea que se muestra con el número `i`.
+
+        Solo puede haber una tarea en progreso: si había otra, vuelve a pendiente. Si la
+        tarea ya estaba en progreso se avisa, pero se registra la acción igualmente.
+
+        Args:
+            i: número de la tarea tal y como se muestra.
+            dtime: momento en que se marca (para el mensaje).
+
+        Returns:
+            `"[/] <tarea>"` para el registro de acciones, o `False` si ya estaba completada.
+        """
         task = self.tasks[self.displayed_task_indexes[i]]
         if task['status']=="to-do":
             for j,t in enumerate(self.tasks):
@@ -161,6 +231,11 @@ class Tasks:
             return False
 
     def add_tasks_title(self, title):
+        """Añade un encabezado Markdown (`## título`) al final del fichero y recarga la lista.
+
+        Args:
+            title: texto del encabezado.
+        """
         with open(self.tasks_file, 'a') as f:
             f.write(f"\n## {title}\n")
         self.read_tasks_file()
