@@ -441,6 +441,8 @@
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
   }
 
+  const MOBILE_QUERY = "(max-width: 700px)"; // el mismo punto de corte que styles.css
+
   function createTerminalController() {
     let state = loadState();
     let line = "";
@@ -449,8 +451,11 @@
     let terminal = null;
     const taskMenu = document.querySelector("#task-menu");
     const taskMenuToggle = document.querySelector("#task-menu-toggle");
+    const hintDialog = document.querySelector("#task-menu-hint");
     let listShown = false;
-    let marksVisible = false;
+    // en móvil los emojis vienen activados; en escritorio, se activan con el botón
+    let marksVisible = window.matchMedia(MOBILE_QUERY).matches;
+    taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
 
     function renderTaskMenu() {
       taskMenu.replaceChildren();
@@ -529,6 +534,9 @@
       marksVisible = !marksVisible;
       taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
       renderTaskMenu();
+      if (marksVisible && !hintDialog.open) {
+        hintDialog.showModal();
+      }
     }
 
     function selectTask(index, markDone = false) {
@@ -827,6 +835,9 @@
   document.querySelector("#task-menu-toggle").addEventListener("click", () =>
     controller.toggleTaskMenu()
   );
+  if (window.matchMedia(MOBILE_QUERY).matches) {
+    document.querySelector("#task-menu-hint").showModal();
+  }
   for (const key of document.querySelectorAll(".key")) {
     key.addEventListener("click", () => controller.send(`${key.dataset.send}\n`));
   }
