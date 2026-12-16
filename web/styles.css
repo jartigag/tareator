@@ -173,6 +173,7 @@ h1 {
   border: 1px solid #31415f;
   border-radius: 0.45rem;
   padding: 0.3rem 0.55rem;
+  margin-top: 0.3rem;
   background: #18243b;
   color: #dbe7ff;
   cursor: pointer;
@@ -219,11 +220,6 @@ h1 {
 
 .task-menu[hidden] {
   display: none;
-}
-
-.task-strike {
-  position: absolute;
-  background: #6c6c6c;
 }
 
 .task-mark {
@@ -352,5 +348,8 @@ h1 {
   .hint {
     margin-top: 0.3rem;
     margin-left: 0.3rem;
+    text-align: justify;
+    text-align-last: justify;
+    padding: 0 1rem;
   }
 }
