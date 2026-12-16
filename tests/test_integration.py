@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -157,7 +157,7 @@ class TareatorCliIntegrationTests(unittest.TestCase):
             tasks_file = Path(directory) / "tasks.todotxt"
             tasks_file.write_text("", encoding="utf-8")
 
-            self.run_cli(tasks_file, "*Escribir pruebas\n0\n")
+            self.run_cli(tasks_file, "Escribir pruebas\n0\n")
 
             tasks_text = tasks_file.read_text(encoding="utf-8")
             self.assertIn("x ", tasks_text)
@@ -181,7 +181,7 @@ class TareatorCliIntegrationTests(unittest.TestCase):
             tasks_file = Path(directory) / "tasks.todotxt"
             tasks_file.write_text("", encoding="utf-8")
 
-            process = self.run_cli(tasks_file, "Revisar informe #clientes\ns\n")
+            process = self.run_cli(tasks_file, "*Revisar informe #clientes\ns\n")
 
             register_file = Path(directory) / "register.tasks.csv"
             self.assertTrue(register_file.exists())
@@ -250,9 +250,10 @@ class TimetrackerIntegrationTests(unittest.TestCase):
                 Path("intervals.template").write_text(
                     "09:00-13:30\n", encoding="utf-8"
                 )
+                # hoy: register2echo solo muestra la hora (HH:MM) para acciones de hoy
                 actions = [
                     [
-                        datetime(2026, 12, 8, 10, 7, 0),
+                        datetime.combine(date.today(), time(10, 7)),
                         "Revisar #tareator",
                     ]
                 ]

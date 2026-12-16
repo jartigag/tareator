@@ -107,3 +107,18 @@ node --test tests/test_web_integration.js
 </details>
 
 Hay una versión web funcionando en [https://jartigag.github.io/tareator/](https://jartigag.github.io/tareator/)
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests          # CLI (Python)
+node --test tests/test_web_integration.js     # versión web (Node.js)
+```
+
+Para medir la cobertura:
+
+```bash
+python3 -m coverage run --source=tareator -m unittest discover -s tests && python3 -m coverage report -m
+node --test --experimental-test-coverage tests/test_web_integration.js
+```
+

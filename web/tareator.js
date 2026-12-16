@@ -78,9 +78,13 @@
     const entries = value.entries
       .filter((entry) => entry && typeof entry.text === "string")
       .map((entry) => {
+        const text = entry.text.trim();
+        if (entry.type === "project") {
+          return { type: "project", text };
+        }
         return {
           type: "task",
-          text: entry.text.trim(),
+          text,
           status: Object.hasOwn(MARKS, entry.status) ? entry.status : "to-do",
           doneDate:
             entry.status === "done" && /^\d{4}-\d{2}-\d{2}$/.test(entry.doneDate)

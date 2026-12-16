@@ -6,12 +6,93 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-const appScript = readFileSync(
-  path.join(__dirname, "..", "web", "tareator.js"),
-  "utf8",
-);
+const appPath = path.join(__dirname, "..", "web", "tareator.js");
+const appScript = readFileSync(appPath, "utf8");
 const storageKey = "tareator:web:v1";
 const clearSequence = "\u001b[2J\u001b[H";
+const GRAY = "\u001b[38;5;242m";
+const RESET = "\u001b[0m";
+const defaultTasks = {
+  pending: "Marcar como hecha esta primera tarea con su número",
+  wip: "Terminar esta tarea en progreso",
+  done: "Abrir terminator web",
+};
+
+/** Elemento del DOM simulado con lo justo que usa la aplicación. */
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName;
+    this.children = [];
+    this.attributes = new Map();
+    this.dataset = {};
+    this.styleProperties = new Map();
+    this.style = {
+      setProperty: (name, value, priority) => {
+        this.styleProperties.set(name, { value, priority });
+      },
+    };
+    this.files = [];
+    this.value = "";
+    this.hidden = false;
+    this.disabled = false;
+    this.clickCount = 0;
+    this.focusCount = 0;
+  }
+
+  addEventListener(event, handler) {
+    this[`on${event}`] = handler;
+  }
+
+  append(...nodes) {
+    this.children.push(...nodes);
+  }
+
+  replaceChildren(...nodes) {
+    this.children = nodes;
+  }
+
+  setAttribute(name, value) {
+    this.attributes.set(name, String(value));
+  }
+
+  focus(options) {
+    this.focusCount += 1;
+    this.focusOptions = options;
+  }
+
+  click() {
+    this.clickCount += 1;
+    return this.onclick?.({ target: this });
+  }
+}
+
+/** Documento simulado: guarda los manejadores de eventos y las hojas de estilo añadidas. */
+function createDocument(extra = {}) {
+  const handlers = new Map();
+  const stylesById = new Map();
+  const head = {
+    appendChild(style) {
+      stylesById.set(style.id, style);
+    },
+  };
+  return {
+    handlers,
+    stylesById,
+    head,
+    documentElement: new FakeElement("html"),
+    addEventListener(event, handler) {
+      handlers.set(event, handler);
+    },
+    getElementById(id) {
+      return stylesById.get(id) ?? null;
+    },
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelectorAll() {
+      return [];
+    },
+    ...extra,
+  };
+}
 
 function createWebApp(options = {}) {
   const elements = new Map();
@@ -22,86 +103,42 @@ function createWebApp(options = {}) {
   const storage = options.storage || new Map();
   const downloads = [];
   const errors = [];
-  const clipboardHandlers = new Map();
-  const frameClipboardHandlers = new Map();
-  const textboxStyles = new Map();
-  const clipboardTarget = {
-    matches(selector) {
-      return selector.includes("x-screen");
-    },
-  };
-  const textboxTarget = {
-    matches(selector) {
-      return selector.includes('[role="textbox"]');
-    },
-  };
+  const alerts = [];
+  const textarea = { tabIndex: -1, focusCount: 0, focus() { this.focusCount += 1; } };
+  const textboxScreen = { querySelector: (selector) => (selector === "textarea" ? textarea : null) };
+  const clipboardTarget = { matches: (selector) => selector.includes("x-screen") };
+  const textboxTarget = { matches: (selector) => selector.includes('[role="textbox"]') };
   let terminalIO;
+  let terminal;
+  let syncCalls = 0;
 
-  const textbox = {
-    style: {
-      setProperty(name, value, priority) {
-        textboxStyles.set(name, { value, priority });
-      },
-    },
-  };
-  const frameDocument = {
-    documentElement: {},
-    querySelector(selector) {
-      return selector === '[role="textbox"] div' ? textbox : null;
-    },
-    addEventListener(event, handler) {
-      frameClipboardHandlers.set(event, handler);
-    },
-    getSelection() {
-      return { toString: () => options.frameSelectedText || "" };
-    },
-    querySelectorAll(selector) {
-      return selector === 'div[role="textbox"]' ? [textbox] : [];
-    },
-  };
-  const frame = {
-    contentDocument: frameDocument,
-    addEventListener() {},
-  };
-  const terminalElement = {
-    files: [],
-    value: "",
-    clickCount: 0,
-    addEventListener(event, handler) {
-      this[`on${event}`] = handler;
-    },
-    click() {
-      this.clickCount += 1;
-      return this.onclick?.({ target: this });
-    },
-    querySelectorAll(selector) {
-      return selector === "iframe" ? [frame] : [];
-    },
-    replaceChildren() {},
-  };
+  const frameDocument = createDocument({
+    querySelector: (selector) => (selector === 'x-screen[role="textbox"]' ? textboxScreen : null),
+    getSelection: () => ({ toString: () => options.frameSelectedText || "" }),
+  });
+  const frame = { contentDocument: frameDocument, addEventListener() {} };
+
+  const terminalElement = new FakeElement("div");
+  terminalElement.querySelectorAll = (selector) => (selector === "iframe" ? [frame] : []);
 
   for (const selector of [
-    "#terminal",
     "#import-button",
     "#import-input",
     "#export-button",
     "#paste-button",
+    "#task-menu",
+    "#task-menu-toggle",
   ]) {
-    elements.set(selector, {
-      files: [],
-      value: "",
-      clickCount: 0,
-      addEventListener(event, handler) {
-        this[`on${event}`] = handler;
-      },
-      click() {
-        this.clickCount += 1;
-        return this.onclick?.({ target: this });
-      },
-      replaceChildren() {},
-    });
+    elements.set(selector, new FakeElement());
   }
   elements.set("#terminal", terminalElement);
+  elements.get("#task-menu").hidden = true;
+  elements.get("#task-menu-toggle").disabled = true;
+
+  const keys = [new FakeElement("button"), new FakeElement("button")];
+  keys[0].dataset.send = "h";
+  keys[1].dataset.send = "";
+
   class FileReader {
     addEventListener(event, handler) {
       this[`on${event}`] = handler;
@@ -109,12 +146,39 @@ function createWebApp(options = {}) {
 
     readAsText(file) {
       this.result = file.content;
-      this.onload();
+      if (file.fails) {
+        this.onerror(new Error("lectura fallida"));
+      } else {
+        this.onload();
+      }
     }
+  }
+
+  // El lienzo simulado "dibuja" un cuadrado cuyo lado depende del texto
+  const inkSizes = { "⚪️": 80, "🔘": 40, ...options.inkSizes };
+  function createCanvas() {
+    let lastText = "";
+    const context = {
+      fillText(text) {
+        lastText = text;
+      },
+      getImageData(_x, _y, width, height) {
+        const data = new Uint8ClampedArray(width * height * 4);
+        const size = inkSizes[lastText] ?? 60;
+        for (let row = 200 - size; row < 200; row++) {
+          for (let column = 50; column < 50 + size; column++) {
+            data[(row * width + column) * 4 + 3] = 255;
+          }
+        }
+        return { data };
+      },
+    };
+    return { getContext: () => context };
   }
 
   class Terminal {
     constructor() {
+      terminal = this;
       this.screenSize = { width: 80 };
       const io = {
         println: (line) => output.push(String(line)),
@@ -129,11 +193,24 @@ function createWebApp(options = {}) {
       };
       terminalIO = io;
       this.io = { push: () => io };
+      this.scrollPort_ = {
+        characterSize: { width: 9, height: 15 },
+        screen_: {},
+        getFontSize: () => options.fontSize ?? 15,
+        measureCharacterSize: () => ({ width: 9, height: 17 }),
+        syncCharacterSize() {
+          syncCalls += 1;
+        },
+      };
     }
 
     setWidth(width) {
       this.screenSize.width = width;
       terminalWidths.push(width);
+    }
+
+    setCursorColor(color) {
+      this.cursorColor = color;
     }
 
     decorate(container) {
@@ -156,36 +233,27 @@ function createWebApp(options = {}) {
     observe() {}
   }
 
-  const document = {
-    querySelector(selector) {
-      return elements.get(selector);
-    },
-    querySelectorAll() {
-      return [];
-    },
-    getSelection() {
-      return { toString: () => options.selectedText || "" };
-    },
-    addEventListener(event, handler) {
-      clipboardHandlers.set(event, handler);
-    },
+  const document = createDocument({
+    querySelector: (selector) => elements.get(selector),
+    querySelectorAll: (selector) => (selector === ".key" ? keys : []),
+    getSelection: () => ({ toString: () => options.selectedText || "" }),
     createElement(tagName) {
-      assert.equal(tagName, "a");
-      const link = {
-        click() {
-          downloads.push({ href: this.href, filename: this.download });
-        },
-      };
-      return link;
+      if (tagName === "canvas") {
+        return createCanvas();
+      }
+      const element = new FakeElement(tagName);
+      if (tagName === "a") {
+        element.click = () => downloads.push({ href: element.href, filename: element.download });
+      }
+      return element;
     },
-    documentElement: {},
-  };
+  });
   const window = {
     addEventListener(event, handler) {
       listeners.set(event, handler);
     },
     alert(message) {
-      errors.push(message);
+      alerts.push(message);
     },
     setTimeout(callback) {
       callback();
@@ -201,6 +269,7 @@ function createWebApp(options = {}) {
     Date,
     FileReader,
     MutationObserver,
+    Uint8ClampedArray,
     URL: {
       createObjectURL(blob) {
         downloads.push({ blob });
@@ -212,6 +281,7 @@ function createWebApp(options = {}) {
       error: (...args) => errors.push(args),
     },
     document,
+    getComputedStyle: () => ({ fontFamily: "monospace", backgroundColor: "rgb(16, 16, 16)" }),
     localStorage: {
       getItem(key) {
         return storage.get(key) ?? null;
@@ -220,13 +290,17 @@ function createWebApp(options = {}) {
         storage.set(key, value);
       },
     },
-    require(_modules, onLoad) {
-      onLoad({ Terminal });
+    require(_modules, onLoad, onError) {
+      if (options.htermError) {
+        onError(new Error("sin hterm"));
+      } else {
+        onLoad({ Terminal });
+      }
     },
     window,
   };
 
-  vm.runInNewContext(appScript, context, { filename: "tareator.js" });
+  vm.runInNewContext(appScript, context, { filename: appPath });
   listeners.get("load")();
 
   function type(text) {
@@ -240,38 +314,70 @@ function createWebApp(options = {}) {
   function state() {
     return JSON.parse(storage.get(storageKey));
   }
-  function dispatchPaste(text, path) {
+  function dispatchPaste(text, eventPath) {
     let prevented = false;
-    clipboardHandlers.get("paste")({
+    document.handlers.get("paste")({
       clipboardData: { getData: () => text },
-      composedPath: () => path,
+      composedPath: () => eventPath,
       preventDefault() {
         prevented = true;
       },
     });
     return prevented;
   }
+  function dispatchCopy(targetDocument, eventPath) {
+    const copied = {};
+    let prevented = false;
+    targetDocument.handlers.get("copy")({
+      clipboardData: {
+        setData(type, text) {
+          copied[type] = text;
+        },
+      },
+      composedPath: () => eventPath,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    return { copied, prevented };
+  }
+  /** Líneas impresas desde la última limpieza de pantalla, sin secuencias de color. */
+  function screen() {
+    return output.map((line) => line.replaceAll(GRAY, "").replaceAll(RESET, ""));
+  }
 
   return {
+    alerts,
+    context,
+    document,
+    downloads,
     elements,
     errors,
+    frameDocument,
+    keys,
+    listeners,
+    mutationObservers,
     output,
-    printed,
-    terminalWidths,
-    storage,
-    downloads,
-    state,
-    type,
     press,
-    paste(text) {
-      return dispatchPaste(text, [textboxTarget, elements.get("#terminal")]);
-    },
-    pasteOutsideTerminal(text) {
-      return dispatchPaste(text, [elements.get("#import-input")]);
-    },
+    printed,
+    screen,
+    state,
+    storage,
+    syncCalls: () => syncCalls,
+    taskMenu: elements.get("#task-menu"),
+    taskMenuToggle: elements.get("#task-menu-toggle"),
+    terminal: () => terminal,
+    terminalElement,
+    terminalWidths,
+    textarea,
+    type,
+    copy: () => dispatchCopy(document, [clipboardTarget, terminalElement]),
+    copyFromFrame: () => dispatchCopy(frameDocument, [textboxTarget]),
+    paste: (text) => dispatchPaste(text, [textboxTarget, terminalElement]),
+    pasteOutsideTerminal: (text) => dispatchPaste(text, [elements.get("#import-input")]),
     pasteFromFrame(text) {
       let prevented = false;
-      frameClipboardHandlers.get("paste")({
+      frameDocument.handlers.get("paste")({
         clipboardData: { getData: () => text },
         composedPath: () => [textboxTarget],
         preventDefault() {
@@ -280,46 +386,20 @@ function createWebApp(options = {}) {
       });
       return prevented;
     },
-    copyFromFrame() {
-      const copied = {};
-      let prevented = false;
-      frameClipboardHandlers.get("copy")({
-        clipboardData: {
-          setData(type, text) {
-            copied[type] = text;
-          },
-        },
-        composedPath: () => [textboxTarget],
-        preventDefault() {
-          prevented = true;
-        },
-      });
-      return { copied, prevented };
-    },
-    textboxStyles,
-    mutationObservers,
-    copy() {
-      const copied = {};
-      let prevented = false;
-      clipboardHandlers.get("copy")({
-        clipboardData: {
-          setData(type, text) {
-            copied[type] = text;
-          },
-        },
-        composedPath: () => [clipboardTarget, elements.get("#terminal")],
-        preventDefault() {
-          prevented = true;
-        },
-      });
-      return { copied, prevented };
-    },
   };
+}
+
+function tasksOf(app) {
+  return app.state().entries.filter((entry) => entry.type === "task");
+}
+
+function statusOf(app, text) {
+  return tasksOf(app).find((entry) => entry.text === text)?.status;
 }
 
 test("web terminal adds tasks, marks them done, and restores them after reload", () => {
   const app = createWebApp();
-  app.type("*Preparar informe\r");
+  app.type("Preparar informe\r");
   app.type("2\r");
 
   const state = app.state();
@@ -343,101 +423,302 @@ test("web terminal keeps at most one task in progress", () => {
   app.type(".0\r");
   app.type(".1\r");
 
-  const tasks = app.state().entries.filter((entry) => entry.type === "task");
-  assert.equal(
-    tasks.filter((entry) => entry.status === "wip").length,
-    1,
-  );
-  assert.equal(
-    tasks.find(
-      (entry) => entry.text === "Marcar como hecha esta primera tarea con su número",
-    ).status,
-    "wip",
-  );
+  const tasks = tasksOf(app);
+  assert.equal(tasks.filter((entry) => entry.status === "wip").length, 1);
+  assert.equal(statusOf(app, defaultTasks.pending), "wip");
+});
+
+test("marking the task already in progress registers the action again", () => {
+  const app = createWebApp();
+  app.type(".0\r");
+
+  assert.ok(app.output.some((line) => line.includes("ya estaba marcada como en progreso")));
+  assert.equal(app.state().register.at(-1).action, `[/] ${defaultTasks.wip}`);
+});
+
+test("marking a done task again reports an error and registers nothing", () => {
+  const app = createWebApp();
+  app.type("2\r");
+
+  assert.ok(app.output.some((line) => line.includes("ya está marcada como hecha")));
+  assert.equal(app.state().register.length, 0);
+});
+
+test("invalid task numbers are reported", () => {
+  for (const command of ["9", ".9", ".x", "."]) {
+    const app = createWebApp();
+    app.type(`${command}\r`);
+
+    assert.ok(
+      app.output.some((line) => line.includes("número inválido")),
+      command,
+    );
+  }
 });
 
 test("web terminal widens to keep long task lines on one row", () => {
   const app = createWebApp();
   const task = "Tarea con una descripción muy larga ".repeat(5);
-  app.type(`*${task}\r`);
+  app.type(`${task}\r`);
 
   const taskLine = app.output.find((line) => line.includes(task.trim()));
   assert.ok(taskLine);
   assert.ok(Math.max(...app.terminalWidths) >= taskLine.length + 1);
 });
 
+test("ANSI colors and wide characters are measured as terminal columns", () => {
+  const app = createWebApp();
+  app.type("漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字\r");
+
+  assert.ok(app.terminalWidths.length > 0);
+  app.type("2\r");
+  // la línea gris de la tarea completada no cuenta sus secuencias de escape
+  assert.ok(Math.max(...app.terminalWidths) < 200);
+});
+
 test("web terminal backspace removes the last character from the command", () => {
   const app = createWebApp();
-  app.type("*Escribir tarea equivocadax");
+  app.type("Escribir tarea equivocadax");
   app.press("\x7f");
+  app.press("\b");
+  app.type("a\r");
+
+  assert.ok(tasksOf(app).some((entry) => entry.text === "Escribir tarea equivocada"));
+  assert.ok(!tasksOf(app).some((entry) => entry.text === "Escribir tarea equivocadax"));
+  assert.ok(app.printed.includes("\b \b"));
+});
+
+test("backspace on an empty command prints nothing", () => {
+  const app = createWebApp();
+  const before = app.printed.length;
+  app.press("\x7f");
+
+  assert.equal(app.printed.length, before);
+});
+
+test("blank input and single characters reload the list", () => {
+  const app = createWebApp();
+  app.type("\r");
+  app.type("a\r");
+
+  assert.equal(tasksOf(app).length, 3);
+  assert.ok(app.screen().some((line) => line.startsWith("0.")));
+});
+
+test("actions start with * and need confirmation before reaching the register", () => {
+  const app = createWebApp();
+  app.type("*Revisar informe\r");
+
+  assert.ok(app.output.some((line) => line.includes("registrar acción 'Revisar informe'? [S/n]")));
+  assert.equal(app.state().register.length, 0);
+
   app.type("\r");
 
-  assert.ok(
-    app.state().entries.some(
-      (entry) => entry.type === "task" && entry.text === "Escribir tarea equivocada",
-    ),
+  assert.equal(app.state().register[0].action, "[+] Revisar informe");
+  assert.ok(app.output.some((line) => line.includes("has registrado 'Revisar informe'")));
+});
+
+test("rejecting an action discards it", () => {
+  const app = createWebApp();
+  app.type("*Revisar informe\r");
+  app.type("n\r");
+
+  assert.ok(app.output.some((line) => line.includes("no añadido")));
+  assert.equal(app.state().register.length, 0);
+});
+
+test("a lone * only reloads the list", () => {
+  const app = createWebApp();
+  app.type("*\r");
+  app.type("*   \r");
+
+  assert.equal(app.state().register.length, 0);
+});
+
+test("# adds a project entry that is not listed as a task", () => {
+  const app = createWebApp();
+  app.type("#proyecto\r");
+
+  assert.ok(app.state().entries.some((entry) => entry.type === "project" && entry.text === "proyecto"));
+  assert.ok(app.screen().every((line) => !line.includes("proyecto")));
+});
+
+test("projects added with # are kept after reloading the page", () => {
+  const app = createWebApp();
+  app.type("#proyecto\r");
+
+  const restored = createWebApp({ storage: app.storage });
+  restored.type("\r");
+
+  assert.deepEqual(
+    restored.state().entries.filter((entry) => entry.type === "project"),
+    [{ type: "project", text: "proyecto" }],
   );
-  assert.ok(
-    !app.state().entries.some(
-      (entry) => entry.type === "task" && entry.text === "Escribir tarea equivocadax",
-    ),
-  );
-  assert.ok(app.printed.includes("\b \b"));
+  assert.equal(tasksOf(restored).length, 3);
+  assert.ok(restored.screen().every((line) => !line.includes("proyecto")));
+});
+
+test("/registro prints the register and /deshacer removes the last action", () => {
+  const app = createWebApp();
+  app.type("/registro\r");
+  assert.ok(app.screen().every((line) => !/^\d{4}-/.test(line)));
+
+  app.type("/deshacer\r");
+  assert.equal(app.state().register.length, 0);
+
+  app.type("*Primera\r\r");
+  app.type("*Segunda\r\r");
+  app.type("/registro\r");
+  assert.ok(app.output.some((line) => line.endsWith("[+] Primera")));
+
+  app.type("/deshacer\r");
+  assert.ok(app.output.some((line) => line.includes("eliminar esta acción? [S/n]")));
+  app.type("n\r");
+  assert.equal(app.state().register.length, 2);
+  assert.ok(app.output.some((line) => line.includes("no eliminada")));
+
+  app.type("/deshacer\r");
+  app.type("s\r");
+  assert.deepEqual(app.state().register.map((row) => row.action), ["[+] Primera"]);
+  assert.ok(app.output.some((line) => line.includes("has eliminado la última acción")));
+});
+
+test("/clear removes completed tasks only", () => {
+  const app = createWebApp();
+  app.type("/clear\r");
+
+  assert.equal(statusOf(app, defaultTasks.done), undefined);
+  assert.equal(statusOf(app, defaultTasks.pending), "to-do");
+  assert.ok(app.output.some((line) => line.includes("has limpiado las tareas completadas")));
+});
+
+test("h and hh print the short and the detailed help", () => {
+  const app = createWebApp();
+  app.type("h\r");
+  assert.ok(app.output.some((line) => line.includes("responde interactivamente")));
+  assert.ok(app.output.every((line) => !line.includes("v3.1")));
+
+  app.type("hh\r");
+  assert.ok(app.output.some((line) => line.includes("tareator v3.1")));
+  assert.ok(app.output.some((line) => line.includes("/registro, /clear y /deshacer")));
+});
+
+test("completed tasks are printed in gray", () => {
+  const app = createWebApp();
+
+  const doneLine = app.output.find((line) => line.includes(defaultTasks.done));
+  const pendingLine = app.output.find((line) => line.includes(defaultTasks.pending));
+
+  assert.ok(doneLine.startsWith(GRAY) && doneLine.endsWith(RESET));
+  assert.ok(!pendingLine.includes(GRAY));
 });
 
 test("web terminal copies selected text and accepts pasted clipboard input", () => {
   const app = createWebApp({ selectedText: "texto seleccionado" });
-  assert.equal(app.pasteOutsideTerminal("*No agregar esta tarea\r"), false);
+  assert.equal(app.pasteOutsideTerminal("No agregar esta tarea\r"), false);
 
   const copyResult = app.copy();
   assert.equal(copyResult.copied["text/plain"], "texto seleccionado");
   assert.equal(copyResult.prevented, true);
 
-  assert.equal(app.paste("*Tarea pegada\r\n*Segunda tarea pegada\n"), true);
+  assert.equal(app.paste("Tarea pegada\r\nSegunda tarea pegada\n"), true);
 
-  const tasks = app.state().entries.filter((entry) => entry.type === "task");
   assert.deepEqual(
-    tasks
+    tasksOf(app)
       .filter((entry) => entry.text.includes("pegada"))
       .map((entry) => entry.text),
     ["Tarea pegada", "Segunda tarea pegada"],
   );
+  assert.ok(!tasksOf(app).some((entry) => entry.text === "No agregar esta tarea"));
 });
 
-test("web terminal handles clipboard events and textbox position inside hterm iframe", () => {
+test("copy without selection and empty paste are left to the browser", () => {
+  const app = createWebApp({ selectedText: "" });
+
+  assert.equal(app.copy().prevented, false);
+  assert.equal(app.paste(""), false);
+});
+
+test("web terminal handles clipboard events inside the hterm iframe", () => {
   const app = createWebApp({ frameSelectedText: "selección en iframe" });
 
-  assert.deepEqual(app.textboxStyles.get("left"), {
-    value: "5px",
-    priority: "important",
-  });
-  assert.deepEqual(app.textboxStyles.get("top"), {
-    value: "5px",
-    priority: "important",
-  });
-
-  assert.equal(app.pasteFromFrame("*Pegada desde el iframe\r"), true);
-  assert.ok(
-    app.state().entries.some(
-      (entry) => entry.text === "Pegada desde el iframe" && entry.type === "task",
-    ),
-  );
+  assert.equal(app.pasteFromFrame("Pegada desde el iframe\r"), true);
+  assert.ok(tasksOf(app).some((entry) => entry.text === "Pegada desde el iframe"));
   const copyResult = app.copyFromFrame();
   assert.equal(copyResult.copied["text/plain"], "selección en iframe");
   assert.equal(copyResult.prevented, true);
 });
 
+test("row styles are injected once in the page and in the hterm iframe", () => {
+  const app = createWebApp();
+
+  for (const targetDocument of [app.document, app.frameDocument]) {
+    const style = targetDocument.stylesById.get("tareator-row-style");
+    assert.ok(style, "falta la hoja de estilos");
+    assert.match(style.textContent, /height: 1em !important/);
+    assert.match(style.textContent, /\.cursor-node/);
+  }
+
+  app.mutationObservers[0].callback();
+  assert.equal(app.frameDocument.stylesById.size, 1);
+});
+
+test("pointerdown on the terminal focuses the textarea used by mobile keyboards", () => {
+  const app = createWebApp();
+  const pointerdown = app.frameDocument.handlers.get("pointerdown");
+
+  pointerdown({ composedPath: () => [{ matches: () => false }] });
+  assert.equal(app.textarea.focusCount, 0);
+
+  pointerdown({ composedPath: () => [app.terminalElement] });
+  assert.equal(app.textarea.focusCount, 1);
+  assert.equal(app.textarea.tabIndex, 0);
+});
+
 test("web terminal paste button reads and inserts clipboard text", async () => {
-  const app = createWebApp({ clipboardText: "*Pegada con el botón\r\n" });
+  const app = createWebApp({ clipboardText: "Pegada con el botón\r\n" });
   const pasteButton = app.elements.get("#paste-button");
   assert.equal(pasteButton.disabled, false);
   await pasteButton.click();
 
-  assert.ok(
-    app.state().entries.some(
-      (entry) => entry.text === "Pegada con el botón" && entry.type === "task",
-    ),
-  );
+  assert.ok(tasksOf(app).some((entry) => entry.text === "Pegada con el botón"));
+});
+
+test("paste button warns when the clipboard is unavailable or denied", async () => {
+  const unsupported = createWebApp({ navigator: {} });
+  await unsupported.elements.get("#paste-button").click();
+  assert.match(unsupported.alerts[0], /no permite leer el portapapeles/);
+
+  const denied = createWebApp({
+    navigator: {
+      clipboard: {
+        readText: async () => {
+          throw new Error("denegado");
+        },
+      },
+    },
+  });
+  await denied.elements.get("#paste-button").click();
+  assert.match(denied.alerts[0], /no se pudo leer el portapapeles/);
+  assert.equal(denied.errors.length, 1);
+});
+
+test("hterm load failure is reported in the terminal area", () => {
+  const app = createWebApp({ htermError: true });
+
+  assert.match(app.terminalElement.textContent, /No se pudo cargar hterm/);
+  assert.equal(app.errors.length, 1);
+});
+
+test("the keys in the help text send their command", () => {
+  const app = createWebApp();
+  app.keys[0].onclick();
+  assert.ok(app.output.some((line) => line.includes("responde interactivamente")));
+
+  const before = app.printed.length;
+  app.keys[1].onclick();
+  assert.ok(app.printed.length > before);
+  assert.equal(app.terminalElement.focusCount, 2);
 });
 
 test("import and export exchange todo.txt", async () => {
@@ -454,7 +735,7 @@ test("import and export exchange todo.txt", async () => {
   ];
   input.onchange({ target: input });
 
-  let state = app.state();
+  const state = app.state();
   assert.deepEqual(
     state.entries
       .filter((entry) => entry.type === "task")
@@ -488,5 +769,192 @@ test("import and export exchange todo.txt", async () => {
     app.downloads.find((download) => download.filename)?.filename,
     /^tareator-\d{4}-\d{2}-\d{2}\.todotxt$/,
   );
+});
 
+test("import keeps projects, skips comments and invalid dates, and ignores empty selections", () => {
+  const app = createWebApp();
+  app.type("#proyecto\r");
+  const input = app.elements.get("#import-input");
+
+  input.onchange({ target: { files: [], value: "" } });
+  assert.ok(tasksOf(app).some((entry) => entry.text === defaultTasks.pending));
+
+  input.files = [
+    {
+      content:
+        "# comentario\n\n[/]\n[/] \nx 2026-13-45 Fecha imposible\nSolo texto\r\n",
+    },
+  ];
+  input.onchange({ target: input });
+
+  assert.ok(app.state().entries.some((entry) => entry.type === "project"));
+  assert.deepEqual(
+    tasksOf(app).map((entry) => [entry.text, entry.status, entry.doneDate ?? ""]),
+    [
+      ["2026-13-45 Fecha imposible", "done", ""],
+      ["Solo texto", "to-do", ""],
+    ],
+  );
+});
+
+test("a file that cannot be read shows a warning", () => {
+  const app = createWebApp();
+  const input = app.elements.get("#import-input");
+  input.onchange({ target: { files: [{ fails: true }], value: "" } });
+
+  assert.match(app.alerts[0], /no se pudo leer el archivo de tareas/);
+  assert.equal(app.errors.length, 1);
+});
+
+test("export writes today's date for done tasks without one", async () => {
+  const app = createWebApp();
+  app.elements.get("#export-button").click();
+
+  const text = await app.downloads.find((download) => download.blob).blob.text();
+  assert.match(text, /^\[\/\] Terminar esta tarea en progreso$/m);
+  assert.match(text, /^x \d{4}-\d{2}-\d{2} Abrir terminator web$/m);
+});
+
+test("stored data is normalized and corrupt storage falls back to the defaults", () => {
+  const stored = new Map([
+    [
+      storageKey,
+      JSON.stringify({
+        entries: [
+          { text: "  con espacios  ", status: "wip" },
+          { type: "project", text: "  proyecto  " },
+          { text: "estado raro", status: "otro" },
+          { text: "hecha", status: "done", doneDate: "2026-12-01" },
+          { text: "fecha rota", status: "done", doneDate: "ayer" },
+          { text: "   ", status: "to-do" },
+          { status: "to-do" },
+          null,
+        ],
+        register: [
+          { timestamp: "2026-12-01T10:00:00", action: "[+] a" },
+          { timestamp: 5, action: "mal" },
+          null,
+        ],
+      }),
+    ],
+  ]);
+  const app = createWebApp({ storage: stored });
+  app.type("\r");
+
+  assert.deepEqual(
+    tasksOf(app).map((entry) => [entry.text, entry.status, entry.doneDate]),
+    [
+      ["con espacios", "wip", ""],
+      ["estado raro", "to-do", ""],
+      ["hecha", "done", "2026-12-01"],
+      ["fecha rota", "done", ""],
+    ],
+  );
+  assert.deepEqual(
+    app.state().entries.filter((entry) => entry.type === "project"),
+    [{ type: "project", text: "proyecto" }],
+  );
+  assert.deepEqual(app.state().register, [{ timestamp: "2026-12-01T10:00:00", action: "[+] a" }]);
+
+  for (const corrupt of ["no es json", JSON.stringify({ entries: [] }), JSON.stringify(null)]) {
+    const broken = createWebApp({ storage: new Map([[storageKey, corrupt]]) });
+    broken.type("\r");
+
+    assert.equal(statusOf(broken, defaultTasks.wip), "wip", corrupt);
+    assert.ok(broken.errors.length >= 0);
+  }
+});
+
+test("🔘 is scaled so its ink matches the size of ⚪️", () => {
+  const app = createWebApp({ inkSizes: { "⚪️": 90, "🔘": 30 } });
+  const rootProperties = app.document.documentElement.styleProperties;
+
+  assert.equal(rootProperties.get("--wip-scale").value, "3");
+  assert.match(rootProperties.get("--emoji-font").value, /Noto Color Emoji/);
+});
+
+test("the terminal measures rows with ROW_HEIGHT_EM and refreshes the task menu", () => {
+  const app = createWebApp({ fontSize: 15 });
+  const port = app.terminal().scrollPort_;
+
+  assert.equal(port.measureCharacterSize().height, 15);
+  assert.equal(port.measureCharacterSize().width, 9);
+
+  const before = app.taskMenu.children.length;
+  port.syncCharacterSize();
+  assert.equal(app.syncCalls(), 1);
+  assert.equal(app.taskMenu.children.length, before);
+  assert.equal(app.terminal().cursorColor, "rgba(0, 255, 65, 0.5)");
+});
+
+test("the task menu toggle is only enabled while the task list is shown", () => {
+  const app = createWebApp();
+  assert.equal(app.taskMenuToggle.disabled, false);
+
+  app.type("h\r");
+  assert.equal(app.taskMenuToggle.disabled, false); // la ayuda también imprime la lista
+
+  app.type("*acción\r");
+  assert.equal(app.taskMenuToggle.disabled, true);
+  app.taskMenuToggle.onclick?.();
+  assert.equal(app.taskMenu.children.length, 0);
+});
+
+test("the task menu shows one emoji button per task only while visible", () => {
+  const app = createWebApp();
+  app.taskMenuToggle.onclick();
+
+  assert.equal(app.taskMenuToggle.attributes.get("aria-expanded"), "true");
+  assert.equal(app.taskMenu.hidden, false);
+  const buttons = app.taskMenu.children;
+  assert.equal(buttons.length, 3);
+  assert.deepEqual(
+    buttons.map((button) => button.children[1].textContent),
+    ["🔘", "⚪️", "❌"],
+  );
+  assert.deepEqual(
+    buttons.map((button) => button.disabled),
+    [false, false, true],
+  );
+  assert.match(buttons[0].attributes.get("aria-label"), /^Tarea 0: /);
+  assert.equal(buttons[0].children[1].className, "emoji-wip");
+  assert.equal(buttons[1].children[1].className, "emoji");
+  assert.match(buttons[1].children[1].style.verticalAlign, /px$/);
+  assert.equal(app.taskMenu.styleProperties.get("--terminal-bg").value, "rgb(16, 16, 16)");
+
+  app.taskMenuToggle.onclick();
+  assert.equal(app.taskMenu.hidden, true);
+  assert.equal(app.taskMenu.children.length, 0);
+});
+
+test("clicking the emoji buttons advances the task status", () => {
+  const app = createWebApp();
+  app.taskMenuToggle.onclick();
+
+  // 1: pendiente → en progreso (la tarea que estaba en progreso vuelve a pendiente)
+  app.taskMenu.children[1].onclick();
+  assert.equal(statusOf(app, defaultTasks.pending), "wip");
+  assert.equal(statusOf(app, defaultTasks.wip), "to-do");
+  assert.equal(app.state().register.at(-1).action, `[/] ${defaultTasks.pending}`);
+
+  // la lista se reordena y se vuelve a pintar: la tarea en progreso pasa al índice 0 → completada
+  app.taskMenu.children[0].onclick();
+  assert.equal(statusOf(app, defaultTasks.pending), "done");
+  assert.equal(app.state().register.at(-1).action, `[x] ${defaultTasks.pending}`);
+
+  // una tarea completada no hace nada
+  const registerLength = app.state().register.length;
+  app.taskMenu.children[2].onclick();
+  assert.equal(app.state().register.length, registerLength);
+});
+
+test("buttons from a previous render do nothing once their task changed status", () => {
+  const app = createWebApp();
+  app.taskMenuToggle.onclick();
+  const wipButton = app.taskMenu.children[0];
+  const pendingButton = app.taskMenu.children[1];
+
+  pendingButton.onclick();
+  wipButton.onclick(); // botón antiguo: su tarea ya cambió de estado, no hace nada
+  assert.equal(statusOf(app, defaultTasks.wip), "to-do");
 });
