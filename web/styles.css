@@ -90,10 +90,6 @@ h1 {
   background: #18243b;
 }
 
-.actions button.danger {
-  color: #ffb4b4;
-}
-
 .terminal-card {
   display: flex;
   flex: 1 1 auto;
@@ -166,7 +162,8 @@ h1 {
   opacity: 0.55;
 }
 
-.task-menu-toggle {
+.task-menu-toggle,
+.dialog-close {
   align-self: flex-start;
   border: 1px solid #31415f;
   border-radius: 0.45rem;
@@ -179,8 +176,26 @@ h1 {
 
 .task-menu-toggle:hover,
 .task-menu-toggle:focus-visible,
-.task-menu-toggle[aria-expanded="true"] {
+.task-menu-toggle[aria-expanded="true"],
+.dialog-close:hover,
+.dialog-close:focus-visible {
   border-color: #72a5ff;
+}
+
+.hint-dialog {
+  max-width: min(90vw, 28rem);
+  border: 1px solid #31415f;
+  border-radius: 0.6rem;
+  background: #18243b;
+  color: #dbe7ff;
+}
+
+.hint-dialog p {
+  margin: 0 0 0.75rem;
+}
+
+.hint-dialog form {
+  text-align: right;
 }
 
 .task-menu-toggle:disabled {
@@ -198,11 +213,14 @@ h1 {
 
 .task-menu[hidden] {
   display: none;
+<<<<<<< HEAD:styles.css
 }
 
 .task-strike {
   position: absolute;
   background: #6c6c6c;
+=======
+>>>>>>> web/hint-en-dialog:web/styles.css
 }
 
 .task-mark {
@@ -321,6 +339,11 @@ h1 {
 
   .actions {
     justify-content: flex-start;
+  }
+
+  /* en móvil los emojis están siempre activados: no hace falta el botón */
+  .task-menu-toggle {
+    display: none;
   }
 
   .hint {

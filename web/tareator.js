@@ -79,9 +79,13 @@
     const entries = value.entries
       .filter((entry) => entry && typeof entry.text === "string")
       .map((entry) => {
+        const text = entry.text.trim();
+        if (entry.type === "project") {
+          return { type: "project", text };
+        }
         return {
           type: "task",
-          text: entry.text.trim(),
+          text,
           status: Object.hasOwn(MARKS, entry.status) ? entry.status : "to-do",
           doneDate:
             entry.status === "done" && /^\d{4}-\d{2}-\d{2}$/.test(entry.doneDate)
@@ -240,7 +244,7 @@
     };
   }
 
-  function timeOfDay(now = new Date()) {
+  function timeOfDay(now) {
     return now.toTimeString().slice(0, 8);
   }
 
@@ -252,8 +256,7 @@
     ];
   }
 
-  function commandResult(state, input, now) {
-    const command = input;
+  function commandResult(state, command, now) {
     if (!command) {
       return taskList(state);
     }
@@ -308,9 +311,7 @@
       return result.lines;
     }
     if (command === "/registro") {
-      return state.register.length
-        ? state.register.map((row) => `${row.timestamp},${row.action}`)
-        : [];
+      return state.register.map((row) => `${row.timestamp},${row.action}`);
     }
     if (command === "/clear") {
       state.entries = state.entries.filter(
@@ -442,6 +443,11 @@
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
   }
 
+<<<<<<< HEAD:tareator.js
+=======
+  const MOBILE_QUERY = "(max-width: 700px)"; // el mismo punto de corte que styles.css
+
+>>>>>>> web/hint-en-dialog:web/tareator.js
   function createTerminalController() {
     let state = loadState();
     let line = "";
@@ -450,8 +456,11 @@
     let terminal = null;
     const taskMenu = document.querySelector("#task-menu");
     const taskMenuToggle = document.querySelector("#task-menu-toggle");
+    const hintDialog = document.querySelector("#task-menu-hint");
     let listShown = false;
-    let marksVisible = false;
+    // en móvil los emojis vienen activados; en escritorio, se activan con el botón
+    let marksVisible = window.matchMedia(MOBILE_QUERY).matches;
+    taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
 
     function renderTaskMenu() {
       if (!taskMenu || !taskMenuToggle) {
@@ -476,8 +485,12 @@
 
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
+<<<<<<< HEAD:tareator.js
       taskMenu.style.left = `-${2 * characterWidth}px`;
       taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
+=======
+      taskMenu.style.marginTop = `${ROW_HEIGHT_EM * rowHeight}px`;
+>>>>>>> web/hint-en-dialog:web/tareator.js
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
 
@@ -496,7 +509,11 @@
         const emojiPx = fontSize * EMOJI_EM * EMOJI_SCALE[entry.status];
         emoji.style.verticalAlign = `${textCenter - (inkBox(emoji.textContent, EMOJI_FONT).center * emojiPx) / 100}px`;
 
+<<<<<<< HEAD:tareator.js
         circle.append("[ ", emoji, " ]");
+=======
+        circle.append("[", emoji, "]");
+>>>>>>> web/hint-en-dialog:web/tareator.js
         circle.type = "button";
         circle.className = "task-mark";
         circle.disabled = entry.status === "done";
@@ -535,6 +552,9 @@
       marksVisible = !marksVisible;
       taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
       renderTaskMenu();
+      if (marksVisible && !hintDialog.open) {
+        hintDialog.showModal();
+      }
     }
 
     function selectTask(index, markDone = false) {
@@ -569,7 +589,10 @@
         io.println(lineText);
       }
       listShown =
+<<<<<<< HEAD:tareator.js
         Array.isArray(lines) &&
+=======
+>>>>>>> web/hint-en-dialog:web/tareator.js
         lines.length >= 2 &&
         lines[0] === "" &&
         (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\.\[/.test(lines[1]));
@@ -804,7 +827,6 @@
         } catch (error) {
           console.error("No se pudo importar tareator web", error);
           window.alert("[!] no se pudo importar el archivo .todotxt");
-          return;
         }
       });
       reader.addEventListener("error", (error) => {
@@ -835,6 +857,9 @@
   document.querySelector("#task-menu-toggle").addEventListener("click", () =>
     controller.toggleTaskMenu()
   );
+  if (window.matchMedia(MOBILE_QUERY).matches) {
+    document.querySelector("#task-menu-hint").showModal();
+  }
   for (const key of document.querySelectorAll(".key")) {
     key.addEventListener("click", () => controller.send(`${key.dataset.send}\n`));
   }

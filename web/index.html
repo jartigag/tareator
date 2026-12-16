@@ -54,14 +54,19 @@
         id="task-menu-toggle"
         class="task-menu-toggle"
         type="button"
-        aria-controls="task-marks"
+        aria-controls="task-menu"
         aria-expanded="false"
         disabled
       >Seleccionar tareas mediante <strong>botones</strong></button>
-      <p class="hint">
-        Seleccionar <span class="emoji">⚪️</span> marca esa tarea pendiente como 'en progreso'<br/>
-        y seleccionar <span class="emoji-wip">🔘</span> marca la tarea en progreso como 'completada'.
-      </p>
+      <dialog id="task-menu-hint" class="hint-dialog">
+        <p>
+          Seleccionar <span class="emoji">⚪️</span> marca esa tarea pendiente como 'en progreso'<br/>
+          y seleccionar <span class="emoji-wip">🔘</span> marca la tarea en progreso como 'completada'.
+        </p>
+        <form method="dialog">
+          <button class="dialog-close">Cerrar</button>
+        </form>
+      </dialog>
       <p class="hint">
         (<button type="button" class="key" data-send="h">h</button> para mostrar ayuda,
         <button type="button" class="key" data-send="">Intro</button> para recargar)
