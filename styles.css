@@ -102,6 +102,11 @@ h1 {
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
 }
 
+/* mientras el diálogo de ayuda está abierto, el terminal queda desenfocado */
+.app-shell:has(.hint-dialog[open]) .terminal-card {
+  filter: blur(1px);
+}
+
 .terminal-viewport {
   position: relative;
   display: flex;
