@@ -446,6 +446,29 @@
   }
 
   const MOBILE_QUERY = "(max-width: 700px)"; // el mismo punto de corte que styles.css
+  const HINT_SEEN_KEY = "tareator:web:hint-seen";
+
+  // Muestra el diálogo de ayuda salvo que ya se haya cerrado alguna vez
+  function showHintOnce() {
+    const dialog = document.querySelector("#task-menu-hint");
+    try {
+      if (dialog.open || localStorage.getItem(HINT_SEEN_KEY) === "1") {
+        return;
+      }
+    } catch {
+      // sin localStorage: se muestra siempre
+    }
+    dialog.showModal();
+  }
+
+  // Al cerrar el diálogo se recuerda para no volver a mostrarlo
+  function rememberHintSeen() {
+    try {
+      localStorage.setItem(HINT_SEEN_KEY, "1");
+    } catch {
+      // sin localStorage: se mostrará de nuevo la próxima vez
+    }
+  }
 
   function createTerminalController() {
     let state = loadState();
@@ -455,7 +478,6 @@
     let terminal = null;
     const taskMenu = document.querySelector("#task-menu");
     const taskMenuToggle = document.querySelector("#task-menu-toggle");
-    const hintDialog = document.querySelector("#task-menu-hint");
     let listShown = false;
     // en móvil los emojis vienen activados; en escritorio, se activan con el botón
     let marksVisible = window.matchMedia(MOBILE_QUERY).matches;
@@ -544,8 +566,8 @@
       marksVisible = !marksVisible;
       taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
       renderTaskMenu();
-      if (marksVisible && !hintDialog.open) {
-        hintDialog.showModal();
+      if (marksVisible) {
+        showHintOnce();
       }
     }
 
@@ -845,8 +867,9 @@
   document.querySelector("#task-menu-toggle").addEventListener("click", () =>
     controller.toggleTaskMenu()
   );
+  document.querySelector("#task-menu-hint").addEventListener("close", rememberHintSeen);
   if (window.matchMedia(MOBILE_QUERY).matches) {
-    document.querySelector("#task-menu-hint").showModal();
+    showHintOnce();
   }
   for (const key of document.querySelectorAll(".key")) {
     key.addEventListener("click", () => controller.send(`${key.dataset.send}\n`));
