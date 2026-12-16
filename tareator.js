@@ -443,11 +443,8 @@
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
   }
 
-<<<<<<< HEAD:tareator.js
-=======
   const MOBILE_QUERY = "(max-width: 700px)"; // el mismo punto de corte que styles.css
 
->>>>>>> web/hint-en-dialog:web/tareator.js
   function createTerminalController() {
     let state = loadState();
     let line = "";
@@ -485,12 +482,8 @@
 
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
-<<<<<<< HEAD:tareator.js
-      taskMenu.style.left = `-${2 * characterWidth}px`;
+      taskMenu.style.left = `-${(MARK_COLUMNS - 1) * characterWidth}px`;
       taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
-=======
-      taskMenu.style.marginTop = `${ROW_HEIGHT_EM * rowHeight}px`;
->>>>>>> web/hint-en-dialog:web/tareator.js
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
 
@@ -499,21 +492,17 @@
       }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
-        const markLeft = (ROW_LEFT_COLUMNS + 1) * characterWidth;
+        const markLeft = (ROW_LEFT_COLUMNS + 2) * characterWidth;
 
         const circle = document.createElement("button");
         const emoji = document.createElement("span");
         emoji.className = entry.status === "wip" ? "emoji-wip" : "emoji";
-        emoji.textContent = EMOJI_MARKS[entry.status];
+        emoji.textContent = " "+EMOJI_MARKS[entry.status]+" ";
 
         const emojiPx = fontSize * EMOJI_EM * EMOJI_SCALE[entry.status];
         emoji.style.verticalAlign = `${textCenter - (inkBox(emoji.textContent, EMOJI_FONT).center * emojiPx) / 100}px`;
 
-<<<<<<< HEAD:tareator.js
-        circle.append("[ ", emoji, " ]");
-=======
         circle.append("[", emoji, "]");
->>>>>>> web/hint-en-dialog:web/tareator.js
         circle.type = "button";
         circle.className = "task-mark";
         circle.disabled = entry.status === "done";
@@ -523,7 +512,7 @@
           top: `${index * rowHeight}px`,
           height: `${rowHeight}px`,
           left: `${markLeft}px`,
-          width: `${MARK_COLUMNS * characterWidth}px`,
+          width: `${(MARK_COLUMNS + 1) * characterWidth}px`,
         });
 
         circle.addEventListener("click", () => {
@@ -589,10 +578,6 @@
         io.println(lineText);
       }
       listShown =
-<<<<<<< HEAD:tareator.js
-        Array.isArray(lines) &&
-=======
->>>>>>> web/hint-en-dialog:web/tareator.js
         lines.length >= 2 &&
         lines[0] === "" &&
         (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\.\[/.test(lines[1]));
