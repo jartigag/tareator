@@ -128,12 +128,20 @@ function createWebApp(options = {}) {
     "#paste-button",
     "#task-menu",
     "#task-menu-toggle",
+    "#task-menu-hint",
   ]) {
     elements.set(selector, new FakeElement());
   }
   elements.set("#terminal", terminalElement);
   elements.get("#task-menu").hidden = true;
   elements.get("#task-menu-toggle").disabled = true;
+  const hintDialog = elements.get("#task-menu-hint");
+  hintDialog.open = false;
+  hintDialog.showModalCount = 0;
+  hintDialog.showModal = () => {
+    hintDialog.open = true;
+    hintDialog.showModalCount += 1;
+  };
 
   const keys = [new FakeElement("button"), new FakeElement("button")];
   keys[0].dataset.send = "h";
@@ -255,6 +263,7 @@ function createWebApp(options = {}) {
     alert(message) {
       alerts.push(message);
     },
+    matchMedia: (query) => ({ media: query, matches: Boolean(options.mobile) }),
     setTimeout(callback) {
       callback();
     },
@@ -354,6 +363,7 @@ function createWebApp(options = {}) {
     elements,
     errors,
     frameDocument,
+    hintDialog,
     keys,
     listeners,
     mutationObservers,
@@ -957,4 +967,41 @@ test("buttons from a previous render do nothing once their task changed status",
   pendingButton.onclick();
   wipButton.onclick(); // botón antiguo: su tarea ya cambió de estado, no hace nada
   assert.equal(statusOf(app, defaultTasks.wip), "to-do");
+});
+
+test("on desktop the hint dialog and the emoji menu start hidden", () => {
+  const app = createWebApp();
+
+  assert.equal(app.hintDialog.open, false);
+  assert.equal(app.taskMenu.hidden, true);
+  assert.equal(app.taskMenu.children.length, 0);
+  assert.equal(app.taskMenuToggle.attributes.get("aria-expanded"), "false");
+});
+
+test("on desktop the toggle button reveals the hint dialog together with the emoji menu", () => {
+  const app = createWebApp();
+
+  app.taskMenuToggle.onclick();
+  assert.equal(app.hintDialog.open, true);
+  assert.equal(app.hintDialog.showModalCount, 1);
+  assert.equal(app.taskMenu.children.length, 3);
+
+  // al ocultar los emojis no se vuelve a abrir el diálogo
+  app.hintDialog.open = false; // la persona usuaria cierra el diálogo
+  app.taskMenuToggle.onclick();
+  assert.equal(app.taskMenu.children.length, 0);
+  assert.equal(app.hintDialog.open, false);
+
+  app.taskMenuToggle.onclick();
+  assert.equal(app.hintDialog.showModalCount, 2);
+});
+
+test("on mobile the hint dialog is shown and the emoji menu is active by default", () => {
+  const app = createWebApp({ mobile: true });
+
+  assert.equal(app.hintDialog.open, true);
+  assert.equal(app.hintDialog.showModalCount, 1);
+  assert.equal(app.taskMenu.hidden, false);
+  assert.equal(app.taskMenu.children.length, 3);
+  assert.equal(app.taskMenuToggle.attributes.get("aria-expanded"), "true");
 });
