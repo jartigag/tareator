@@ -15,7 +15,8 @@
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
   const MARK_COLUMNS = 5;     // "[" + emoji + "]"
-  const ROW_HEIGHT_EM = 1;
+  const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
+  const LINES_BEFORE_TASKS = 1; // líneas vacías antes de la tarea 0 (taskList empieza con [""])
   const EMOJI_EM = 1;
   const GRAY = "\x1b[38;5;242m"; // #6c6c6c
   const RESET = "\x1b[0m";
@@ -428,6 +429,7 @@
         line-height: ${ROW_HEIGHT_EM}em !important;
         margin-left: 1ch !important;
         overflow: hidden !important;
+        white-space: normal !important;
       }
       x-row span {
         line-height: inherit !important;
@@ -458,6 +460,10 @@
     taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
 
     function renderTaskMenu() {
+      if (!taskMenu || !taskMenuToggle) {
+        return;
+      }
+
       taskMenu.replaceChildren();
       taskMenuToggle.disabled = !listShown;
       taskMenu.hidden = !listShown || !marksVisible;
@@ -476,7 +482,8 @@
 
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
-      taskMenu.style.marginTop = `${ROW_HEIGHT_EM * rowHeight}px`;
+      taskMenu.style.left = `-${2 * characterWidth}px`;
+      taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
 
@@ -485,7 +492,7 @@
       }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
-        const markLeft = (ROW_LEFT_COLUMNS + String(index).length + 1) * characterWidth;
+        const markLeft = (ROW_LEFT_COLUMNS + 1) * characterWidth;
 
         const circle = document.createElement("button");
         const emoji = document.createElement("span");
@@ -495,7 +502,7 @@
         const emojiPx = fontSize * EMOJI_EM * EMOJI_SCALE[entry.status];
         emoji.style.verticalAlign = `${textCenter - (inkBox(emoji.textContent, EMOJI_FONT).center * emojiPx) / 100}px`;
 
-        circle.append("[", emoji, "]");
+        circle.append("[ ", emoji, " ] ");
         circle.type = "button";
         circle.className = "task-mark";
         circle.disabled = entry.status === "done";
@@ -528,7 +535,7 @@
     }
 
     function toggleTaskMenu() {
-      if (taskMenuToggle.disabled) {
+      if (!taskMenuToggle || taskMenuToggle.disabled) {
         return;
       }
       marksVisible = !marksVisible;
@@ -764,7 +771,7 @@
       const measureCharacterSize = port.measureCharacterSize.bind(port);
       port.measureCharacterSize = (weight) => {
         const size = measureCharacterSize(weight);
-        size.height = Math.ceil((port.getFontSize() || 15) * ROW_HEIGHT_EM);
+        size.height = (port.getFontSize() || 15) * ROW_HEIGHT_EM;
         return size;
       };
       const syncCharacterSize = port.syncCharacterSize.bind(port);

@@ -216,6 +216,11 @@ h1 {
   display: none;
 }
 
+.task-strike {
+  position: absolute;
+  background: #6c6c6c;
+}
+
 .task-mark {
   position: absolute;
   display: block;
