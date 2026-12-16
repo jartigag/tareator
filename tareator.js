@@ -8,13 +8,13 @@
     "to-do": "[ ]",
   };
   const EMOJI_MARKS = {
-    done: "❌",
-    wip: "🔘",
+    done: "❎",
+    wip: "📌",
     "to-do": "⚪️",
   };
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
-  const MARK_COLUMNS = 6;     // "00.[ ]"
+  const MARK_COLUMNS = 6;     // puede ser "0. [ ]" o "99.[ ]"
   const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
   const LINES_BEFORE_TASKS = 1; // líneas vacías antes de la tarea 0 (taskList empieza con [""])
   const EMOJI_EM = 1;
@@ -131,13 +131,13 @@
   }
 
   function taskSortKey(entry) {
-    let text = /^\p{Emoji}/u.test(entry.text.trim()) ? '\u0001\u0001'+entry.text : entry.text; // Emojis primero
-    text = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]/.test(entry.text.trim()) ? '\u0001'+text : text;    // Números y letras a continuación
+    let text = /^\p{Emoji}/u.test(entry.text.trim())          ? '\u0001\u0001'+entry.text : entry.text; // Emojis primero
+    text = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]/.test(entry.text.trim()) ? '\u0001'+text : text;                   // Números y letras a continuación
     if (entry.status === "done") {
       return `x ${entry.doneDate || timestampFor(new Date()).slice(0, 10)} ${text}`;
     }
     if (entry.status === "wip") {
-      return `[/] ${text}`;
+      return `\u0001\u0001\u0001[/] ${text}`;                                                           // 'En progreso' arriba
     }
     return text;
   }
@@ -164,7 +164,7 @@
     const lines = [""];
 
     for (const [index, { entry }] of tasks.entries()) {
-      const row = `${index}.${MARKS[entry.status].padEnd(MARK_COLUMNS)} ${entry.text}`;
+      const row = `${index}.${(index>9) ? "" : " "}${MARKS[entry.status]} ${entry.text}`;
       lines.push(entry.status === "done" ? `${GRAY}${row}${RESET}` : row);
     }
 
@@ -262,7 +262,7 @@
     if (!command) {
       return taskList(state);
     }
-    if (command === "h") {
+    if (command.toLowerCase() === "h") {
       return [
         ...taskList(state),
         "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
@@ -270,7 +270,7 @@
         ...helpText(),
       ];
     }
-    if (command === "hh") {
+    if (command.toLowerCase() === "hh") {
       return [
         ...taskList(state),
         "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
@@ -494,7 +494,7 @@
       }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
-        const markLeft = (ROW_LEFT_COLUMNS + 3) * characterWidth;
+        const markLeft = (ROW_LEFT_COLUMNS + 2) * characterWidth;
 
         const circle = document.createElement("button");
         const emoji = document.createElement("span");
@@ -583,7 +583,7 @@
       listShown =
         lines.length >= 2 &&
         lines[0] === "" &&
-        (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\.\[/.test(lines[1]));
+        (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\./.test(lines[1]));
       renderTaskMenu();
     }
 
