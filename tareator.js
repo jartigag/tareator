@@ -13,9 +13,9 @@
     "to-do": "⚪️",
   };
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  const TASK_LEFT_COLUMNS = 4; // margen izquierdo de x-row (1ch)
-  const MARK_COLUMNS = 6;     // puede ser "0. [ ]" o "99.[ ]"
-  const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
+  const TASK_LEFT_COLUMNS = 4; // margen izquierdo de "[⚪]"
+  const MARK_COLUMNS = 6;      // puede ser "0. [ ]" o "99.[ ]"
+  const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1.2; // 1.5 en pantalla móvil
   const LINES_BEFORE_TASKS = 1; // líneas vacías antes de la tarea 0 (taskList empieza con [""])
   const EMOJI_EM = 1;
   const GRAY = "\x1b[38;5;242m"; // #6c6c6c
@@ -506,7 +506,7 @@
 
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
-      taskMenu.style.left = `-${(MARK_COLUMNS - 1) * characterWidth}px`;
+      taskMenu.style.left = `-${TASK_LEFT_COLUMNS * characterWidth}px`;
       taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
