@@ -192,6 +192,7 @@ h1 {
 
 .hint-dialog p {
   margin: 0 0 0.75rem;
+  text-align: center;
 }
 
 .hint-dialog form {

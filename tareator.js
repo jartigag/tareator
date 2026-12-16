@@ -14,7 +14,7 @@
   };
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
-  const MARK_COLUMNS = 5;     // "[" + emoji + "]"
+  const MARK_COLUMNS = 6;     // "00.[ ]"
   const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
   const LINES_BEFORE_TASKS = 1; // líneas vacías antes de la tarea 0 (taskList empieza con [""])
   const EMOJI_EM = 1;
@@ -131,26 +131,28 @@
   }
 
   function taskSortKey(entry) {
+    let text = /^\p{Emoji}/u.test(entry.text.trim()) ? '\u0001\u0001'+entry.text : entry.text; // Emojis primero
+    text = /^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]/.test(entry.text.trim()) ? '\u0001'+text : text;    // Números y letras a continuación
     if (entry.status === "done") {
-      return `x ${entry.doneDate || timestampFor(new Date()).slice(0, 10)} ${entry.text}`;
+      return `x ${entry.doneDate || timestampFor(new Date()).slice(0, 10)} ${text}`;
     }
     if (entry.status === "wip") {
-      return `[/] ${entry.text}`;
+      return `[/] ${text}`;
     }
-    return entry.text;
+    return text;
   }
 
   function displayedTasks(state) {
     return state.entries
       .map((entry) => ({ entry }))
       .filter(({ entry }) => entry.type === "task")
-      .sort((left, right) => {
-        const leftKey = taskSortKey(left.entry).toLowerCase();
-        const rightKey = taskSortKey(right.entry).toLowerCase();
-        if (leftKey < rightKey) {
+      .sort((up, down) => {
+        const upKey = taskSortKey(up.entry).toLowerCase();
+        const downKey = taskSortKey(down.entry).toLowerCase();
+        if (upKey < downKey) {
           return -1;
         }
-        if (leftKey > rightKey) {
+        if (upKey > downKey) {
           return 1;
         }
         return 0;
@@ -492,7 +494,7 @@
       }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
-        const markLeft = (ROW_LEFT_COLUMNS + 2) * characterWidth;
+        const markLeft = (ROW_LEFT_COLUMNS + 3) * characterWidth;
 
         const circle = document.createElement("button");
         const emoji = document.createElement("span");
@@ -512,6 +514,7 @@
           top: `${index * rowHeight}px`,
           height: `${rowHeight}px`,
           left: `${markLeft}px`,
+          marginLeft: "1ch !important",
           width: `${(MARK_COLUMNS + 1) * characterWidth}px`,
         });
 
