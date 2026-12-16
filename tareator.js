@@ -13,7 +13,7 @@
     "to-do": "⚪️",
   };
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  const ROW_LEFT_COLUMNS = 1; // margen izquierdo de x-row (1ch)
+  const TASK_LEFT_COLUMNS = 4; // margen izquierdo de x-row (1ch)
   const MARK_COLUMNS = 6;     // puede ser "0. [ ]" o "99.[ ]"
   const ROW_HEIGHT_EM = window.matchMedia("(max-width: 700px)").matches ? 1.5 : 1; // 1.5 en pantalla móvil
   const LINES_BEFORE_TASKS = 1; // líneas vacías antes de la tarea 0 (taskList empieza con [""])
@@ -27,7 +27,7 @@
     const side = 300;
     const baseline = 200;
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = side;
+   canvas.width = canvas.height = side;
     const context = canvas.getContext("2d", { willReadFrequently: true });
     context.font = `100px ${family}`;
     context.textBaseline = "alphabetic";
@@ -516,7 +516,7 @@
       }
 
       for (const [index, { entry }] of displayedTasks(state).entries()) {
-        const markLeft = (ROW_LEFT_COLUMNS + 2) * characterWidth;
+        const markLeft = TASK_LEFT_COLUMNS * characterWidth;
 
         const circle = document.createElement("button");
         const emoji = document.createElement("span");
