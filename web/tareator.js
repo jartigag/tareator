@@ -182,7 +182,7 @@
       "1                           marca la tarea pendiente 1 como hecha",
       ".5                          marca la tarea 5 como en progreso (si había otra en progreso, esa vuelve a pendiente)",
       "",
-      "escribe 'hh' para mostrar la ayuda más detallada.",
+      "escribe 'hh' para mostrar la ayuda más detallada (comandos, registro de acciones, etc.)",
     ];
   }
 
@@ -193,10 +193,10 @@
       "-----",
       "",
       "el funcionamiento de tareator se basa en una lista de tareas y un registro",
-      "de acciones. en esta versión web, ambos se guardan en este navegador.",
+      "de acciones. en esta versión web, ambos se guardan en este navegador",
       "",
-      "comandos disponibles: /registro, /clear y /deshacer.",
-      "los botones Importar y Exportar usan ficheros en formato todo-txt.",
+      "comandos disponibles: /registro, /clear y /deshacer",
+      "los botones Importar y Exportar usan ficheros en formato todo-txt",
       "",
       ...helpText(),
     ];
@@ -265,7 +265,7 @@
     if (command.toLowerCase() === "h") {
       return [
         ...taskList(state),
-        "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
+        "qué toca hacer? ('h' muestra ayuda, Intro recarga)",
         ">> h",
         ...helpText(),
       ];
@@ -273,7 +273,7 @@
     if (command.toLowerCase() === "hh") {
       return [
         ...taskList(state),
-        "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)",
+        "qué toca hacer? ('h' muestra ayuda, Intro recarga)",
         ">> hh",
         ...detailedHelpText(),
       ];
@@ -610,7 +610,7 @@
     }
 
     function prompt() {
-      const promptText = "qué estás haciendo? ('h' para mostrar ayuda, Intro para recargar)";
+      const promptText = "qué toca hacer? ('h' muestra ayuda, Intro recarga)";
       ensureTerminalWidth(promptText);
       io.println(promptText);
       io.print(">> ");
