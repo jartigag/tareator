@@ -113,8 +113,8 @@ h1 {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
+  /* scroll horizontal si el texto es más ancho y vertical si una línea queda fuera del alto */
+  overflow: auto;
 }
 
 .terminal-bar {
@@ -215,6 +215,9 @@ h1 {
   z-index: 2;
   left: 0;
   right: 0;
+  bottom: 0;
+  /* los botones que quedan fuera del alto no deben añadir scroll al visor */
+  overflow: hidden;
   pointer-events: none;
 }
 
