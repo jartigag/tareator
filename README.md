@@ -69,6 +69,7 @@ Se hace una explicación un poco más desarrollada en [este post](https://jartig
 ```todotxt
 x 2026-12-11 trabajar con ambos formatos, prefiriendo todotxt +v3.1
 sustituir /clear por /archivar completadas en done.txt +v3.2
+recuperar estado anterior de tarea al /deshacer +v3.2
 ? commitear done.txt al cerrar tareator +v3.2
 x 2026-12-12 incluir tests
 ```
