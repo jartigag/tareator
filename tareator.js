@@ -159,6 +159,16 @@
       });
   }
 
+  // Solo las líneas que muestran la lista de tareas llevan esta marca; únicamente entonces
+  // se muestra #task-menu (no con la ayuda, un comando, una confirmación...).
+  // El operador spread no copia la marca: [...taskList(state), "mensaje"] deja de ser una lista.
+  const TASKS_SCREEN = Symbol("tasks-screen");
+
+  function asTasksScreen(lines) {
+    lines[TASKS_SCREEN] = true;
+    return lines;
+  }
+
   function taskList(state) {
     const tasks = displayedTasks(state);
     const lines = [""];
@@ -169,7 +179,7 @@
     }
 
     lines.push("");
-    return lines;
+    return asTasksScreen(lines);
   }
 
   function helpText() {
@@ -236,12 +246,12 @@
     selected.status = status;
     selected.doneDate = status === "done" ? timestampFor(now).slice(0, 10) : "";
     return {
-      lines: [
+      lines: asTasksScreen([
         ...taskList(state),
         `${status === "done" ? "[x]" : "[/]"} has marcado '${selected.text}' como ${
           status === "done" ? "hecha" : "en progreso"
         } a las ${timeOfDay(now)}`,
-      ],
+      ]),
       action: `${status === "done" ? "[x]" : "[/]"} ${selected.text}`,
     };
   }
@@ -630,10 +640,7 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
-      listShown =
-        lines.length >= 2 &&
-        lines[0] === "" &&
-        (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\./.test(lines[1]));
+      listShown = lines[TASKS_SCREEN] === true;
       renderTaskMenu();
     }
 
