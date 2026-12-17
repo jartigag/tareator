@@ -81,11 +81,6 @@ x 2026-12-12 incluir tests
 
 <details>
 
-```todotxt
-animaciones css para calls to action en task-buttons-toggle y después en task-mark.emoji-wip
-mover hint1 a una speech-bubble sobre task-buttons-toggle revelada al pulsarlo
-```
-
 La interfaz estática está en [`web/index.html`](web/index.html) y usa
 [hterm](https://github.com/chromium/hterm) para reproducir la terminal en el
 navegador. Abre ese archivo con un servidor HTTP local:
@@ -98,12 +93,6 @@ Después abre la dirección local que muestra el servidor. Las tareas se
 conservan en `localStorage` y se pueden importar/exportar como archivos
 `.todotxt`.
 
-Las pruebas de integración de la interfaz web se ejecutan con Node.js:
-
-```bash
-node --test tests/test_web_integration.js
-```
-
 </details>
 
 Hay una versión web funcionando en [https://jartigag.github.io/tareator/](https://jartigag.github.io/tareator/)
@@ -111,7 +100,7 @@ Hay una versión web funcionando en [https://jartigag.github.io/tareator/](https
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests          # CLI (Python)
+python3 -m unittest discover -s tests         # cli (Python)
 node --test tests/test_web_integration.js     # versión web (Node.js)
 ```
 
