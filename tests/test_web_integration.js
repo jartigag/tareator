@@ -33,6 +33,15 @@ class FakeElement {
     };
     this.files = [];
     this.value = "";
+    this.classes = new Set();
+    this.classList = {
+      toggle: (name, force) => {
+        const enable = force ?? !this.classes.has(name);
+        this.classes[enable ? "add" : "delete"](name);
+        return enable;
+      },
+      contains: (name) => this.classes.has(name),
+    };
     this.hidden = false;
     this.disabled = false;
     this.clickCount = 0;
@@ -133,6 +142,18 @@ function createWebApp(options = {}) {
     elements.set(selector, new FakeElement());
   }
   elements.set("#terminal", terminalElement);
+  const viewport = new FakeElement();
+  viewport.clientWidth = options.viewportWidth ?? 372;
+  elements.set(".terminal-viewport", viewport);
+  const screenElement = {
+    scrollTop: 0,
+    handlers: new Map(),
+    addEventListener(event, handler) {
+      this.handlers.set(event, handler);
+    },
+  };
+  const subscriptions = new Map();
+  let wipeCount = 0;
   elements.get("#task-menu").hidden = true;
   elements.get("#task-menu-toggle").disabled = true;
   const hintDialog = elements.get("#task-menu-hint");
@@ -163,7 +184,7 @@ function createWebApp(options = {}) {
   }
 
   // El lienzo simulado "dibuja" un cuadrado cuyo lado depende del texto
-  const inkSizes = { "⚪️": 80, "🔘": 40, ...options.inkSizes };
+  const inkSizes = { "⚪️": 80, "📌": 40, ...options.inkSizes };
   function createCanvas() {
     let lastText = "";
     const context = {
@@ -203,7 +224,11 @@ function createWebApp(options = {}) {
       this.io = { push: () => io };
       this.scrollPort_ = {
         characterSize: { width: 9, height: 15 },
-        screen_: {},
+        currentScrollbarWidthPx: options.scrollbarWidth ?? 0,
+        screen_: screenElement,
+        subscribe(event, handler) {
+          subscriptions.set(event, handler);
+        },
         getFontSize: () => options.fontSize ?? 15,
         measureCharacterSize: () => ({ width: 9, height: 17 }),
         syncCharacterSize() {
@@ -213,8 +238,17 @@ function createWebApp(options = {}) {
     }
 
     setWidth(width) {
-      this.screenSize.width = width;
+      // null: el terminal ocupa el ancho del contenedor
+      this.screenSize.width = width ?? Math.floor(viewport.clientWidth / 9);
       terminalWidths.push(width);
+    }
+
+    setWraparound(state) {
+      this.wraparound = state;
+    }
+
+    wipeContents() {
+      wipeCount += 1;
     }
 
     setCursorColor(color) {
@@ -377,6 +411,18 @@ function createWebApp(options = {}) {
     taskMenu: elements.get("#task-menu"),
     taskMenuToggle: elements.get("#task-menu-toggle"),
     terminal: () => terminal,
+    viewport,
+    wipeCount: () => wipeCount,
+    /** Desplaza el terminal (scrollTop de x-screen) y dispara el evento scroll. */
+    scrollTo(top) {
+      screenElement.scrollTop = top;
+      screenElement.handlers.get("scroll")();
+    },
+    /** Cambia el ancho del visor y dispara el evento resize de hterm. */
+    resizeViewport(width) {
+      viewport.clientWidth = width;
+      subscriptions.get("resize")();
+    },
     terminalElement,
     terminalWidths,
     textarea,
@@ -665,7 +711,8 @@ test("row styles are injected once in the page and in the hterm iframe", () => {
   for (const targetDocument of [app.document, app.frameDocument]) {
     const style = targetDocument.stylesById.get("tareator-row-style");
     assert.ok(style, "falta la hoja de estilos");
-    assert.match(style.textContent, /height: 1em !important/);
+    assert.match(style.textContent, /height: 1\.2em !important/);
+    assert.match(style.textContent, /white-space: nowrap !important/); // una línea = una fila
     assert.match(style.textContent, /\.cursor-node/);
   }
 
@@ -875,8 +922,8 @@ test("stored data is normalized and corrupt storage falls back to the defaults",
   }
 });
 
-test("🔘 is scaled so its ink matches the size of ⚪️", () => {
-  const app = createWebApp({ inkSizes: { "⚪️": 90, "🔘": 30 } });
+test("📌 is scaled so its ink matches the size of ⚪️", () => {
+  const app = createWebApp({ inkSizes: { "⚪️": 90, "📌": 30 } });
   const rootProperties = app.document.documentElement.styleProperties;
 
   assert.equal(rootProperties.get("--wip-scale").value, "3");
@@ -887,7 +934,7 @@ test("the terminal measures rows with ROW_HEIGHT_EM and refreshes the task menu"
   const app = createWebApp({ fontSize: 15 });
   const port = app.terminal().scrollPort_;
 
-  assert.equal(port.measureCharacterSize().height, 15);
+  assert.equal(port.measureCharacterSize().height, 18); // 15px * 1.2
   assert.equal(port.measureCharacterSize().width, 9);
 
   const before = app.taskMenu.children.length;
@@ -902,7 +949,10 @@ test("the task menu toggle is only enabled while the task list is shown", () => 
   assert.equal(app.taskMenuToggle.disabled, false);
 
   app.type("h\r");
-  assert.equal(app.taskMenuToggle.disabled, false); // la ayuda también imprime la lista
+  assert.equal(app.taskMenuToggle.disabled, true); // la ayuda no es la lista de tareas
+
+  app.type("\r");
+  assert.equal(app.taskMenuToggle.disabled, false);
 
   app.type("*acción\r");
   assert.equal(app.taskMenuToggle.disabled, true);
@@ -920,7 +970,7 @@ test("the task menu shows one emoji button per task only while visible", () => {
   assert.equal(buttons.length, 3);
   assert.deepEqual(
     buttons.map((button) => button.children[1].textContent),
-    ["🔘", "⚪️", "❌"],
+    ["📌", "⚪️", "❎"],
   );
   assert.deepEqual(
     buttons.map((button) => button.disabled),
@@ -1004,4 +1054,113 @@ test("on mobile the hint dialog is shown and the emoji menu is active by default
   assert.equal(app.taskMenu.hidden, false);
   assert.equal(app.taskMenu.children.length, 3);
   assert.equal(app.taskMenuToggle.attributes.get("aria-expanded"), "true");
+});
+
+test("the emoji menu is only visible while the task list is shown", () => {
+  const app = createWebApp();
+  app.taskMenuToggle.onclick(); // activa los emojis (escritorio)
+  assert.equal(app.taskMenu.hidden, false);
+  assert.equal(app.taskMenu.children.length, 3);
+
+  const hides = ["h", "hh", "/registro", "*algo que registrar", "/deshacer", ".9"];
+  for (const command of hides) {
+    app.type(`${command}\r`);
+    assert.equal(app.taskMenu.hidden, true, `${command} debe ocultar #task-menu`);
+    assert.equal(app.taskMenu.children.length, 0, command);
+    app.type("n\r"); // por si se pedía confirmación
+    app.type("\r"); // Intro recarga la lista
+    assert.equal(app.taskMenu.hidden, false, `Intro tras ${command} debe mostrar #task-menu`);
+  }
+
+  // marcar una tarea muestra la lista con un mensaje: el menú sigue visible
+  app.type(".1\r");
+  assert.equal(app.taskMenu.hidden, false);
+  assert.equal(app.taskMenu.children.length, 3);
+});
+
+test("the emoji menu fades out when the terminal is scrolled down", () => {
+  const app = createWebApp();
+  app.taskMenuToggle.onclick();
+  assert.equal(app.taskMenu.classList.contains("scrolled"), false);
+
+  app.scrollTo(120);
+  assert.equal(app.taskMenu.classList.contains("scrolled"), true);
+  assert.equal(app.taskMenu.hidden, false); // se oculta con una transición CSS, no con [hidden]
+
+  app.scrollTo(0.4); // arriba del todo (subpíxeles)
+  assert.equal(app.taskMenu.classList.contains("scrolled"), false);
+});
+
+test("a new output at the top of the terminal shows the menu again", () => {
+  const app = createWebApp();
+  app.taskMenuToggle.onclick();
+  app.scrollTo(300);
+  assert.equal(app.taskMenu.classList.contains("scrolled"), true);
+
+  app.scrollTo(0); // hterm vuelve arriba al repintar (wipeContents)
+  app.type("\r");
+
+  assert.equal(app.taskMenu.classList.contains("scrolled"), false);
+  assert.equal(app.taskMenu.children.length, 3);
+});
+
+test("each redraw wipes the terminal history so the first line stays at the very top", () => {
+  const app = createWebApp();
+  const before = app.wipeCount();
+
+  app.type("hh\r");
+  app.type("\r");
+
+  assert.equal(app.wipeCount(), before + 2);
+});
+
+test("lines are never wrapped: auto-wrap is turned off", () => {
+  const app = createWebApp();
+
+  assert.equal(app.terminal().wraparound, false);
+});
+
+test("the terminal is widened when the text does not fit in the viewport", () => {
+  // 372px / 9px = 41 columnas
+  const app = createWebApp({ viewportWidth: 372 });
+  const longTask = "t".repeat(60);
+  app.type(`${longTask}\r`);
+
+  const lastWidth = app.terminalWidths.at(-1);
+  assert.ok(lastWidth > 41, `se esperaba más de 41 columnas, hay ${lastWidth}`);
+  const widest = Math.max(...app.output.map((line) => line.length));
+  assert.ok(lastWidth >= widest + 1);
+});
+
+test("the width is checked as soon as hterm finishes its first layout", () => {
+  // al cargar, el visor aún no medía su ancho final: hterm avisa con 'resize'
+  const app = createWebApp({ viewportWidth: 372 });
+  app.type("\r");
+  const before = app.terminalWidths.length;
+
+  app.resizeViewport(200); // más estrecho: lo que ya estaba escrito deja de caber
+
+  assert.ok(app.terminalWidths.length >= before);
+  assert.ok(app.terminalWidths.at(-1) > Math.floor(200 / 9));
+});
+
+test("the terminal goes back to the container width when the text fits again", () => {
+  // 900px / 9px = 100 columnas
+  const app = createWebApp({ viewportWidth: 900 });
+  app.type(`*${"t".repeat(120)}\r`); // la confirmación ocupa más de 100 columnas
+  assert.ok(app.terminalWidths.at(-1) > 100);
+
+  app.type("n\r"); // "[-] no añadido" cabe de sobra
+  assert.equal(app.terminalWidths.at(-1), null);
+});
+
+test("the width calculation leaves room for the vertical scrollbar", () => {
+  // 900px - 16px de barra = 884px -> 98 columnas, no 100. El texto necesita 3 + 95 + 1 = 99
+  const withScrollbar = createWebApp({ viewportWidth: 900, scrollbarWidth: 16 });
+  withScrollbar.type("t".repeat(95));
+  assert.equal(withScrollbar.terminalWidths.at(-1), 99);
+
+  const withoutScrollbar = createWebApp({ viewportWidth: 900, scrollbarWidth: 0 });
+  withoutScrollbar.type("t".repeat(95));
+  assert.deepEqual(withoutScrollbar.terminalWidths, []);
 });
