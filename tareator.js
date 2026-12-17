@@ -483,6 +483,13 @@
     let marksVisible = window.matchMedia(MOBILE_QUERY).matches;
     taskMenuToggle.setAttribute("aria-expanded", String(marksVisible));
 
+    // #task-menu solo se ve con la lista de tareas y el terminal arriba del todo: sus
+    // botones están alineados con las líneas de la lista sin desplazar
+    function updateTaskMenuScroll() {
+      const scrolled = terminal.scrollPort_.screen_.scrollTop >= 1;
+      taskMenu.classList.toggle("scrolled", scrolled);
+    }
+
     function renderTaskMenu() {
       if (!taskMenu || !taskMenuToggle) {
         return;
@@ -496,6 +503,7 @@
         return;
       }
 
+      updateTaskMenuScroll();
       const port = terminal.scrollPort_;
       const rowHeight = port.characterSize.height;
       const characterWidth = port.characterSize.width;
@@ -577,6 +585,9 @@
     }
 
     function clearTerminal() {
+      // wipeContents también borra el historial (scrollback): cada salida sustituye a la
+      // anterior y su primera línea queda arriba del todo
+      terminal.wipeContents();
       io.print("\x1b[2J\x1b[H");
     }
 
@@ -807,6 +818,7 @@
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
+      terminal.scrollPort_.screen_.addEventListener("scroll", updateTaskMenuScroll);
       terminal.setCursorColor("rgba(0, 255, 65, 0.5)");
       terminal.installKeyboard();
       installClipboardHandlers(terminalContainer);
