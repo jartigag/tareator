@@ -222,6 +222,23 @@ h1 {
   display: none;
 }
 
+/* al desplazar el terminal hacia abajo, el menú se desvanece discretamente */
+.task-menu {
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+
+.task-menu.scrolled {
+  opacity: 0;
+  transform: translateY(-0.4rem);
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-menu {
+    transition: none;
+  }
+}
+
 .task-mark {
   position: absolute;
   display: block;
