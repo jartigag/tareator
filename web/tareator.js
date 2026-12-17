@@ -598,17 +598,34 @@
       return text.length + wideCharacters.length;
     }
 
-    function ensureTerminalWidth(text) {
-      const requiredWidth = columnsOf(text) + 1;
-      if (requiredWidth > terminal.screenSize.width) {
-        terminal.setWidth(requiredWidth);
+    // Ancho que necesita el texto mostrado (en columnas) y ancho fijado en el terminal
+    // (null: el del contenedor). Si el texto no cabe en #terminal-viewport, el terminal se
+    // ensancha y #terminal-viewport permite el scroll horizontal.
+    let contentColumns = 0;
+    let fixedColumns = null;
+
+    function fitTerminalWidth() {
+      const characterWidth = terminal.scrollPort_.characterSize.width;
+      const viewportWidth = document.querySelector(".terminal-viewport").clientWidth;
+      if (!characterWidth || !viewportWidth) {
+        return;
+      }
+      const viewportColumns = Math.floor(viewportWidth / characterWidth);
+      const columns = contentColumns > viewportColumns ? contentColumns : null;
+      if (columns !== fixedColumns) {
+        fixedColumns = columns;
+        terminal.setWidth(columns);
       }
     }
 
+    function ensureTerminalWidth(text) {
+      contentColumns = Math.max(contentColumns, columnsOf(text) + 1);
+      fitTerminalWidth();
+    }
+
     function write(lines) {
-      for (const lineText of lines) {
-        ensureTerminalWidth(lineText);
-      }
+      contentColumns = Math.max(0, ...lines.map((lineText) => columnsOf(lineText) + 1));
+      fitTerminalWidth();
       clearTerminal();
       for (const lineText of lines) {
         io.println(lineText);
@@ -819,6 +836,8 @@
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
       terminal.scrollPort_.screen_.addEventListener("scroll", updateTaskMenuScroll);
+      // al terminar el diseño inicial y al cambiar de tamaño, se vuelve a ajustar el ancho
+      terminal.scrollPort_.subscribe("resize", fitTerminalWidth);
       terminal.setCursorColor("rgba(0, 255, 65, 0.5)");
       terminal.installKeyboard();
       installClipboardHandlers(terminalContainer);
