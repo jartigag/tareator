@@ -441,7 +441,7 @@
         line-height: ${ROW_HEIGHT_EM}em !important;
         margin-left: 1ch !important;
         overflow: hidden !important;
-        white-space: normal !important;
+        white-space: nowrap !important;
       }
       x-row span {
         line-height: inherit !important;
@@ -620,7 +620,9 @@
       if (!characterWidth || !viewportWidth) {
         return;
       }
-      const viewportColumns = Math.floor(viewportWidth / characterWidth);
+      // hterm reserva el ancho de la barra de scroll vertical al calcular sus columnas
+      const scrollbarWidth = terminal.scrollPort_.currentScrollbarWidthPx || 0;
+      const viewportColumns = Math.floor((viewportWidth - scrollbarWidth) / characterWidth);
       const columns = contentColumns > viewportColumns ? contentColumns : null;
       if (columns !== fixedColumns) {
         fixedColumns = columns;
@@ -842,6 +844,9 @@
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
+      // Cada línea es una sola fila: sin ajuste automático hterm nunca la parte en varias
+      // (ni marca filas con line-overflow); si no cabe, el terminal se ensancha (fitTerminalWidth)
+      terminal.setWraparound(false);
       terminal.scrollPort_.screen_.addEventListener("scroll", updateTaskMenuScroll);
       // al terminar el diseño inicial y al cambiar de tamaño, se vuelve a ajustar el ancho
       terminal.scrollPort_.subscribe("resize", fitTerminalWidth);
