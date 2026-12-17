@@ -159,6 +159,16 @@
       });
   }
 
+  // Solo las líneas que muestran la lista de tareas llevan esta marca; únicamente entonces
+  // se muestra #task-menu (no con la ayuda, un comando, una confirmación...).
+  // El operador spread no copia la marca: [...taskList(state), "mensaje"] deja de ser una lista.
+  const TASKS_SCREEN = Symbol("tasks-screen");
+
+  function asTasksScreen(lines) {
+    lines[TASKS_SCREEN] = true;
+    return lines;
+  }
+
   function taskList(state) {
     const tasks = displayedTasks(state);
     const lines = [""];
@@ -169,7 +179,7 @@
     }
 
     lines.push("");
-    return lines;
+    return asTasksScreen(lines);
   }
 
   function helpText() {
@@ -236,12 +246,12 @@
     selected.status = status;
     selected.doneDate = status === "done" ? timestampFor(now).slice(0, 10) : "";
     return {
-      lines: [
+      lines: asTasksScreen([
         ...taskList(state),
         `${status === "done" ? "[x]" : "[/]"} has marcado '${selected.text}' como ${
           status === "done" ? "hecha" : "en progreso"
         } a las ${timeOfDay(now)}`,
-      ],
+      ]),
       action: `${status === "done" ? "[x]" : "[/]"} ${selected.text}`,
     };
   }
@@ -431,7 +441,7 @@
         line-height: ${ROW_HEIGHT_EM}em !important;
         margin-left: 1ch !important;
         overflow: hidden !important;
-        white-space: normal !important;
+        white-space: nowrap !important;
       }
       x-row span {
         line-height: inherit !important;
@@ -610,7 +620,9 @@
       if (!characterWidth || !viewportWidth) {
         return;
       }
-      const viewportColumns = Math.floor(viewportWidth / characterWidth);
+      // hterm reserva el ancho de la barra de scroll vertical al calcular sus columnas
+      const scrollbarWidth = terminal.scrollPort_.currentScrollbarWidthPx || 0;
+      const viewportColumns = Math.floor((viewportWidth - scrollbarWidth) / characterWidth);
       const columns = contentColumns > viewportColumns ? contentColumns : null;
       if (columns !== fixedColumns) {
         fixedColumns = columns;
@@ -630,10 +642,7 @@
       for (const lineText of lines) {
         io.println(lineText);
       }
-      listShown =
-        lines.length >= 2 &&
-        lines[0] === "" &&
-        (lines.length === 2 || /^(?:\x1b\[[0-9;]*m)?0\./.test(lines[1]));
+      listShown = lines[TASKS_SCREEN] === true;
       renderTaskMenu();
     }
 
@@ -835,6 +844,9 @@
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
+      // Cada línea es una sola fila: sin ajuste automático hterm nunca la parte en varias
+      // (ni marca filas con line-overflow); si no cabe, el terminal se ensancha (fitTerminalWidth)
+      terminal.setWraparound(false);
       terminal.scrollPort_.screen_.addEventListener("scroll", updateTaskMenuScroll);
       // al terminar el diseño inicial y al cambiar de tamaño, se vuelve a ajustar el ancho
       terminal.scrollPort_.subscribe("resize", fitTerminalWidth);

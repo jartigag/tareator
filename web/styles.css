@@ -294,7 +294,8 @@ h1 {
 
 #terminal {
   position: relative;
-  flex: 1 1 auto;
+  /* no se encoge: si el texto no cabe, hterm ensancha #terminal y el visor hace scroll */
+  flex: 1 0 auto;
   min-height: 0;
   width: 100%;
   height: 100%;
