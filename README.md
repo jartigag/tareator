@@ -94,6 +94,11 @@ Después abre la dirección local que muestra el servidor. Las tareas se
 conservan en `localStorage` y se pueden importar/exportar como archivos
 `.todotxt`.
 
+```todotxt
+x 2026-12-21 autocompletar comandos
+homogeneizar funcionalidades entre tareator.py y tareator.js
+```
+
 </details>
 
 Hay una versión web funcionando en [https://jartigag.github.io/tareator/](https://jartigag.github.io/tareator/)
