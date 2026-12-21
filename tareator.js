@@ -268,6 +268,18 @@
     ];
   }
 
+  // Marcas del registro de acciones (como en register.csv de la CLI)
+  const COMMITTED = "--committed until here--";
+  const SESSION_MARKS = ["--open tareator--", "--close tareator--", COMMITTED];
+
+  // Acciones registradas desde el último commit (de la más antigua a la más reciente)
+  function actionsSinceLastCommit(state) {
+    const lastCommit = state.register.map((row) => row.action).lastIndexOf(COMMITTED);
+    return state.register
+      .slice(lastCommit + 1)
+      .filter((row) => !SESSION_MARKS.includes(row.action));
+  }
+
   function commandResult(state, command, now) {
     if (!command) {
       return taskList(state);
@@ -323,7 +335,7 @@
       return result.lines;
     }
     if (command === "/registro") {
-      return state.register.map((row) => `${row.timestamp},${row.action}`);
+      return actionsSinceLastCommit(state).map((row) => `${row.timestamp},${row.action}`);
     }
     if (command === "/clear") {
       state.entries = state.entries.filter(
