@@ -205,7 +205,7 @@
       "el funcionamiento de tareator se basa en una lista de tareas y un registro",
       "de acciones. en esta versión web, ambos se guardan en este navegador",
       "",
-      "comandos disponibles: /registro, /clear y /deshacer",
+      "comandos disponibles: /registro, /clear y /deshacer (el tabulador los completa)",
       "los botones Importar y Exportar usan ficheros en formato todo-txt",
       "",
       ...helpText(),
@@ -353,6 +353,19 @@
 
     state.entries.push({ type: "task", text: command, status: "to-do" });
     return taskList(state);
+  }
+
+  // Comandos que completa el tabulador (como complete_commands de la CLI)
+  const COMMANDS = ["/registro", "/clear", "/deshacer"];
+
+  function commonPrefix(words) {
+    return words.reduce((prefix, word) => {
+      let length = 0;
+      while (length < prefix.length && prefix[length] === word[length]) {
+        length += 1;
+      }
+      return prefix.slice(0, length);
+    });
   }
 
   function parseTodoTxt(text) {
@@ -678,8 +691,30 @@
       }
     }
 
+    // Tabulador: completa el comando escrito hasta el prefijo común de las opciones y, si no hay
+    // nada más que completar, lista las opciones debajo (como readline)
+    function completeCommand() {
+      const options = pendingConfirmation ? [] : COMMANDS.filter((command) => command.startsWith(line));
+      if (!options.length) {
+        return;
+      }
+      const completed = commonPrefix(options);
+      if (completed.length > line.length) {
+        ensureTerminalWidth(`>> ${completed}`);
+        io.print(completed.slice(line.length));
+        line = completed;
+      } else if (options.length > 1) {
+        const choices = options.join("  ");
+        ensureTerminalWidth(choices);
+        io.println("");
+        io.println(choices);
+        io.print(`>> ${line}`);
+      }
+    }
     function onKeystroke(value) {
-      if (value === "\r") {
+      if (value === "\t") {
+        completeCommand();
+      } else if (value === "\r") {
         io.println("");
         execute(line, new Date());
         line = "";
@@ -698,7 +733,7 @@
 
     function onPaste(value) {
       for (const character of value.replace(/\r\n?/g, "\n")) {
-        onKeystroke(character === "\n" ? "\r" : character);
+        onKeystroke(character === "\n" ? "\r" : character === "\t" ? " " : character);
       }
     }
 
@@ -852,6 +887,9 @@
       terminal.scrollPort_.subscribe("resize", fitTerminalWidth);
       terminal.setCursorColor("rgba(0, 255, 65, 0.5)");
       terminal.installKeyboard();
+      // hterm 2.0.2 define Tab con sh(), que escribe e.shiftKey (solo lectura en Chrome): lanza un
+      // error y la tecla nunca llega a la app. Se sustituye por el carácter \t
+      terminal.keyboard.keyMap.keyDefs[9].normal = "\t";
       installClipboardHandlers(terminalContainer);
       io = terminal.io.push();
       io.onVTKeystroke = onKeystroke;
