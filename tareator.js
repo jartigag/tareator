@@ -212,7 +212,8 @@
       "comandos disponibles: /registro, /commit, /intervalos, /clear y /deshacer (el tabulador los completa)",
       "/commit [echo]  reparte las acciones desde el último commit en tu jornada (/intervalos)",
       "                y genera una línea por acción para tu time-tracker (shptime, o echo)",
-      "los botones Importar y Exportar usan ficheros en formato todo-txt",
+      "los botones Importar y Exportar usan ficheros en formato todo-txt;",
+      "Importar también lee listas Markdown (- [ ] tarea, - [/] tarea, - [x] tarea)",
       "",
       ...helpText(),
     ];
@@ -564,6 +565,20 @@
       entries.push({ type: "task", text: line, status: "to-do" });
     }
 
+    return entries;
+  }
+
+  // Lista de tareas en Markdown (como los ficheros .md de la CLI): "- [ ] tarea", "- [/] tarea"
+  // (en progreso) y "- [x] tarea" (hecha); el resto de líneas se ignora
+  function parseMarkdownTasks(text) {
+    const entries = [];
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^\s*-\s+\[([ xX/])\]\s*(.*?)\s*$/.exec(line);
+      if (match && match[2]) {
+        const status = { " ": "to-do", "/": "wip" }[match[1]] || "done";
+        entries.push({ type: "task", text: match[2], status, ...(status === "done" ? { doneDate: "" } : {}) });
+      }
+    }
     return entries;
   }
 
@@ -1067,7 +1082,8 @@
       const reader = new FileReader();
       reader.addEventListener("load", () => {
         try {
-          const imported = parseTodoTxt(String(reader.result));
+          const parse = /\.(md|markdown)$/i.test(file.name || "") ? parseMarkdownTasks : parseTodoTxt;
+          const imported = parse(String(reader.result));
           const headings = state.entries.filter((entry) => entry.type === "project");
           const newHeadings = imported.filter(
             (entry) => entry.type === "project" && !headings.some((known) => known.text === entry.text),
