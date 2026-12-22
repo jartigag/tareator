@@ -524,6 +524,11 @@
 
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
+      const heading = /^##\s+(.+)$/.exec(line);
+      if (heading) {
+        entries.push({ type: "project", text: heading[1].trim() });
+        continue;
+      }
       if (!line || line.startsWith("#")) {
         continue;
       }
@@ -576,7 +581,12 @@
         return entry.text;
       })
       .join("\n");
-    return tasks ? `${tasks}\n` : "";
+    const headings = state.entries
+      .filter((entry) => entry.type === "project")
+      .map((entry) => `## ${entry.text}`)
+      .join("\n");
+    const lines = [tasks, headings].filter(Boolean).join("\n\n");
+    return lines ? `${lines}\n` : "";
   }
 
   function downloadTodoTxt(state) {
@@ -1057,10 +1067,15 @@
       const reader = new FileReader();
       reader.addEventListener("load", () => {
         try {
-          const importedTasks = parseTodoTxt(String(reader.result));
+          const imported = parseTodoTxt(String(reader.result));
+          const headings = state.entries.filter((entry) => entry.type === "project");
+          const newHeadings = imported.filter(
+            (entry) => entry.type === "project" && !headings.some((known) => known.text === entry.text),
+          );
           state.entries = [
-            ...state.entries.filter((entry) => entry.type === "project"),
-            ...importedTasks,
+            ...headings,
+            ...newHeadings,
+            ...imported.filter((entry) => entry.type === "task"),
           ];
           saveState(state);
           if (io) {
