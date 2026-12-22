@@ -216,6 +216,10 @@
       "Importar también lee listas Markdown (- [ ] tarea, - [/] tarea, - [x] tarea)",
       "",
       ...helpText(),
+      "",
+      "== COMANDOS AVANZADOS DE TAREAS:",
+      "+proyecto                   etiqueta una tarea con un proyecto",
+      "@contexto                   etiqueta una tarea con un contexto",
     ];
   }
 
