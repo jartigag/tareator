@@ -104,7 +104,11 @@
       )
       .map((row) => ({ timestamp: row.timestamp, action: row.action }));
 
-    return { entries, register };
+    const intervals = Array.isArray(value.intervals)
+      ? parseIntervals(value.intervals.map((interval) => String(interval.join?.("-"))).join(" "))
+      : null;
+
+    return intervals ? { entries, register, intervals } : { entries, register };
   }
 
   function loadState() {
@@ -205,7 +209,7 @@
       "el funcionamiento de tareator se basa en una lista de tareas y un registro",
       "de acciones. en esta versión web, ambos se guardan en este navegador",
       "",
-      "comandos disponibles: /registro, /clear y /deshacer (el tabulador los completa)",
+      "comandos disponibles: /registro, /intervalos, /clear y /deshacer (el tabulador los completa)",
       "los botones Importar y Exportar usan ficheros en formato todo-txt",
       "",
       ...helpText(),
@@ -266,6 +270,36 @@
       ...taskList(state),
       `[+] has registrado '${action}' a las ${timeOfDay(now)}`,
     ];
+  }
+
+  // Intervalos de la jornada laboral (como intervals.template de la CLI): por defecto 09:00-17:00
+  const DEFAULT_INTERVALS = [["09:00", "17:00"]];
+
+  // "09:00-13:30 14:00-17:30" -> [["09:00", "13:30"], ["14:00", "17:30"]]; null si no es válido
+  function parseIntervals(text) {
+    const intervals = [];
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const match = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(word);
+      if (!match) {
+        return null;
+      }
+      const [startHour, startMinute, endHour, endMinute] = match.slice(1).map(Number);
+      const start = startHour * 60 + startMinute;
+      const end = endHour * 60 + endMinute;
+      const previousEnd = intervals.length
+        ? Number(intervals.at(-1)[1].slice(0, 2)) * 60 + Number(intervals.at(-1)[1].slice(3))
+        : -1;
+      if (startHour > 23 || endHour > 23 || startMinute > 59 || endMinute > 59 || start >= end || start < previousEnd) {
+        return null;
+      }
+      const pad = (hour, minute) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+      intervals.push([pad(startHour, startMinute), pad(endHour, endMinute)]);
+    }
+    return intervals.length ? intervals : null;
+  }
+
+  function intervalsOf(state) {
+    return state.intervals || DEFAULT_INTERVALS;
   }
 
   // Marcas del registro de acciones (como en register.csv de la CLI)
@@ -334,6 +368,20 @@
       }
       return result.lines;
     }
+    if (command === "/intervalos" || command.startsWith("/intervalos ")) {
+      const args = command.slice("/intervalos".length).trim();
+      if (args) {
+        const intervals = parseIntervals(args);
+        if (!intervals) {
+          return ["[!] uso: /intervalos 09:00-13:30 14:00-17:30 (en orden y sin solaparse)"];
+        }
+        state.intervals = intervals;
+      }
+      return [
+        `intervalos de tu jornada laboral: ${intervalsOf(state).map((interval) => interval.join("-")).join(" ")}`,
+        ...(args ? [] : ["(para cambiarlos: /intervalos 09:00-13:30 14:00-17:30)"]),
+      ];
+    }
     if (command === "/registro") {
       return actionsSinceLastCommit(state).map((row) => `${row.timestamp},${row.action}`);
     }
@@ -368,7 +416,7 @@
   }
 
   // Comandos que completa el tabulador (como complete_commands de la CLI)
-  const COMMANDS = ["/registro", "/clear", "/deshacer"];
+  const COMMANDS = ["/registro", "/intervalos", "/clear", "/deshacer"];
 
   function commonPrefix(words) {
     return words.reduce((prefix, word) => {
