@@ -209,7 +209,9 @@
       "el funcionamiento de tareator se basa en una lista de tareas y un registro",
       "de acciones. en esta versión web, ambos se guardan en este navegador",
       "",
-      "comandos disponibles: /registro, /intervalos, /clear y /deshacer (el tabulador los completa)",
+      "comandos disponibles: /registro, /commit, /intervalos, /clear y /deshacer (el tabulador los completa)",
+      "/commit [echo]  reparte las acciones desde el último commit en tu jornada (/intervalos)",
+      "                y genera una línea por acción para tu time-tracker (shptime, o echo)",
       "los botones Importar y Exportar usan ficheros en formato todo-txt",
       "",
       ...helpText(),
@@ -302,6 +304,68 @@
     return state.intervals || DEFAULT_INTERVALS;
   }
 
+  // --- /commit: reparte las acciones registradas en los intervalos de la jornada (como
+  // dump_commit de la CLI) y genera una línea por acción para el time-tracker ---
+
+  // primer #alias de un texto, sin signos de puntuación salvo "-"
+  function aliasFromText(text) {
+    const word = text.split(/\s+/).find((candidate) => candidate.startsWith("#"));
+    return word ? word.replace(/[!"#$%&'()*+,./:;<=>?@[\\\]^_`{|}~]/g, "") : "";
+  }
+
+  // redondea al cuarto de hora más cercano
+  function roundTime(date) {
+    const quarter = 15 * 60 * 1000;
+    const discarded = ((date.getMinutes() % 15) * 60 + date.getSeconds()) * 1000;
+    return new Date(date.getTime() - discarded + (discarded >= quarter / 2 ? quarter : 0));
+  }
+
+  // Publicadores (register2shptime y register2echo de la CLI): HH:MM si es hoy; si no, ISO 8601
+  const PUBLISHERS = {
+    shptime: (project, note, start, end, now) =>
+      `shptime add -n ${project || "Otros"} -t "${note}" -s ${clock(start, now)} -e ${clock(end, now)}`,
+    echo: (project, note, start, end, now) =>
+      `echo "${note} from ${clock(start, now)} to ${clock(end, now)}${project ? ` #${project}` : ""}"`,
+  };
+
+  function clock(date, now) {
+    return timestampFor(date).slice(0, 10) === timestampFor(now).slice(0, 10)
+      ? timeOfDay(date).slice(0, 5)
+      : timestampFor(date);
+  }
+
+  // actions: [{ date, note }] de la más antigua a la más reciente
+  function dumpCommit(actions, intervals, publisher, now) {
+    const lines = [];
+    const dayOf = (date) => timestampFor(date).slice(0, 10);
+    for (const day of [...new Set(actions.map((action) => dayOf(action.date)))].sort()) {
+      const dayIntervals = intervals.map((interval) =>
+        interval.map((hour) => new Date(`${day}T${hour.padStart(5, "0")}:00`)),
+      );
+      const dayActions = actions.filter((action) => dayOf(action.date) === day);
+      let current = 0;
+      let startTime = roundTime(dayIntervals[0][0]);
+
+      for (const [index, action] of dayActions.entries()) {
+        let endTime = roundTime(dayIntervals[current][1]);
+        const project = aliasFromText(action.note);
+        if (action.date < endTime) {
+          endTime = index < dayActions.length - 1 ? roundTime(action.date) : endTime;
+          lines.push(publisher(project, action.note, startTime, endTime, now));
+          startTime = endTime;
+        } else {
+          lines.push(publisher(project, action.note, startTime, endTime, now));
+          if (current < dayIntervals.length - 1) {
+            current += 1;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    return lines;
+  }
+
   // Marcas del registro de acciones (como en register.csv de la CLI)
   const COMMITTED = "--committed until here--";
   const SESSION_MARKS = ["--open tareator--", "--close tareator--", COMMITTED];
@@ -368,6 +432,33 @@
       }
       return result.lines;
     }
+    if (command === "/commit" || command.startsWith("/commit ")) {
+      const publisher = command.slice("/commit".length).trim() || "shptime";
+      if (!PUBLISHERS[publisher]) {
+        return ["[!] uso: /commit [shptime|echo]"];
+      }
+      const actions = actionsSinceLastCommit(state).map((row) => ({
+        date: new Date(row.timestamp),
+        note: row.action.replaceAll('"', "'"),
+      }));
+      if (!actions.length) {
+        return ["[-] nada para hacer commit"];
+      }
+      const lines = dumpCommit(actions, intervalsOf(state), PUBLISHERS[publisher], now);
+      if (!lines.length) {
+        return ["[-] ningún intervalo de tu jornada laboral cubre esas acciones (/intervalos)"];
+      }
+      return {
+        pendingConfirmation: {
+          prompt: ["commit:", ...lines, "marcar estas acciones como publicadas? [S/n]"].join("\n"),
+          confirm: () => {
+            state.register.push({ timestamp: timestampFor(now), action: COMMITTED });
+            return [`${lines.length} línea(s) de commit: ya puedes publicarlas en tu time-tracker`];
+          },
+          reject: ["[-] commit no marcado"],
+        },
+      };
+    }
     if (command === "/intervalos" || command.startsWith("/intervalos ")) {
       const args = command.slice("/intervalos".length).trim();
       if (args) {
@@ -416,7 +507,7 @@
   }
 
   // Comandos que completa el tabulador (como complete_commands de la CLI)
-  const COMMANDS = ["/registro", "/intervalos", "/clear", "/deshacer"];
+  const COMMANDS = ["/registro", "/commit", "/intervalos", "/clear", "/deshacer"];
 
   function commonPrefix(words) {
     return words.reduce((prefix, word) => {
@@ -731,7 +822,7 @@
         write(result);
       } else if (result.pendingConfirmation) {
         pendingConfirmation = result.pendingConfirmation;
-        write([result.pendingConfirmation.prompt]);
+        write(result.pendingConfirmation.prompt.split("\n"));
       }
     }
 
