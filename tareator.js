@@ -930,14 +930,37 @@
         );
       }
 
+      // Teclado táctil. hterm solo enfoca x-screen (no editable: no hay teclado) y detiene el
+      // textInput de su propio textarea (el de pegar), así que enfocar ese no sirve. Se usa un
+      // textarea propio, cuyo texto llega a hterm por el textInput que burbujea hasta el body.
       function focusMobileTextarea(targetDocument) {
-        const screen = targetDocument.querySelector('x-screen[role="textbox"]');
-        const textarea = screen?.querySelector("textarea");
-        if (!textarea) {
-          return;
+        let input = targetDocument.getElementById("tareator-input");
+        if (!input) {
+          input = targetDocument.createElement("textarea");
+          input.id = "tareator-input";
+          input.setAttribute("autocapitalize", "off");
+          input.setAttribute("autocomplete", "off");
+          input.setAttribute("autocorrect", "off");
+          input.setAttribute("spellcheck", "false");
+          input.setAttribute("aria-hidden", "true");
+          input.setAttribute("tabindex", "-1");
+          // font-size: 16px evita que iOS haga zoom al enfocar un campo con letra menor
+          input.style.cssText =
+            "position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px;";
+          // el texto ya lo ha recibido hterm: se vacía el campo (sin romper una composición en curso)
+          input.addEventListener("input", (event) => {
+            if (!event.isComposing) {
+              input.value = "";
+            }
+          });
+          input.addEventListener("compositionend", () => {
+            setTimeout(() => {
+              input.value = "";
+            }, 0);
+          });
+          targetDocument.body.appendChild(input);
         }
-        textarea.tabIndex = 0;
-        textarea.focus({ preventScroll: true });
+        input.focus({ preventScroll: true });
       }
 
       function bindMobileKeyboard(targetDocument) {
@@ -946,7 +969,10 @@
         }
         observedKeyboardDocuments.add(targetDocument);
 
-        targetDocument.addEventListener("pointerdown", (event) => {
+        // "click" y no "pointerdown": hterm vuelve a enfocar x-screen en su mousedown (después de
+        // pointerdown) y quitaría el foco al textarea; además iOS solo abre el teclado si focus()
+        // se llama dentro de un click o touchend
+        targetDocument.addEventListener("click", (event) => {
           const path = event.composedPath?.() || [event.target];
           const hitTerminal = path.some((el) =>
             el === terminalContainer ||
