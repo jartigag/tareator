@@ -1097,6 +1097,9 @@
       // hterm 2.0.2 define Tab con sh(), que escribe e.shiftKey (solo lectura en Chrome): lanza un
       // error y la tecla nunca llega a la app. Se sustituye por el carácter \t
       terminal.keyboard.keyMap.keyDefs[9].normal = "\t";
+      // hterm codifica lo tecleado en UTF-8 (una letra como "á" llega como 2 caracteres) y
+      // onKeystroke solo acepta de uno en uno: las tildes y la ñ se descartaban
+      terminal.keyboard.characterEncoding = "raw";
       installClipboardHandlers(terminalContainer);
       io = terminal.io.push();
       io.onVTKeystroke = onKeystroke;
