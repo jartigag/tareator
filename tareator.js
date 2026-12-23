@@ -104,7 +104,11 @@
       )
       .map((row) => ({ timestamp: row.timestamp, action: row.action }));
 
-    return { entries, register };
+    const intervals = Array.isArray(value.intervals)
+      ? parseIntervals(value.intervals.map((interval) => String(interval.join?.("-"))).join(" "))
+      : null;
+
+    return intervals ? { entries, register, intervals } : { entries, register };
   }
 
   function loadState() {
@@ -205,10 +209,17 @@
       "el funcionamiento de tareator se basa en una lista de tareas y un registro",
       "de acciones. en esta versión web, ambos se guardan en este navegador",
       "",
-      "comandos disponibles: /registro, /clear y /deshacer (el tabulador los completa)",
-      "los botones Importar y Exportar usan ficheros en formato todo-txt",
+      "comandos disponibles: /registro, /commit, /intervalos, /clear y /deshacer (el tabulador los completa)",
+      "/commit [echo]  reparte las acciones desde el último commit en tu jornada (/intervalos)",
+      "                y genera una línea por acción para tu time-tracker (shptime, o echo)",
+      "los botones Importar y Exportar usan ficheros en formato todo-txt;",
+      "Importar también lee listas Markdown (- [ ] tarea, - [/] tarea, - [x] tarea)",
       "",
       ...helpText(),
+      "",
+      "== COMANDOS AVANZADOS DE TAREAS:",
+      "+proyecto                   etiqueta una tarea con un proyecto",
+      "@contexto                   etiqueta una tarea con un contexto",
     ];
   }
 
@@ -268,6 +279,110 @@
     ];
   }
 
+  // Intervalos de la jornada laboral (como intervals.template de la CLI): por defecto 09:00-17:00
+  const DEFAULT_INTERVALS = [["09:00", "17:00"]];
+
+  // "09:00-13:30 14:00-17:30" -> [["09:00", "13:30"], ["14:00", "17:30"]]; null si no es válido
+  function parseIntervals(text) {
+    const intervals = [];
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const match = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(word);
+      if (!match) {
+        return null;
+      }
+      const [startHour, startMinute, endHour, endMinute] = match.slice(1).map(Number);
+      const start = startHour * 60 + startMinute;
+      const end = endHour * 60 + endMinute;
+      const previousEnd = intervals.length
+        ? Number(intervals.at(-1)[1].slice(0, 2)) * 60 + Number(intervals.at(-1)[1].slice(3))
+        : -1;
+      if (startHour > 23 || endHour > 23 || startMinute > 59 || endMinute > 59 || start >= end || start < previousEnd) {
+        return null;
+      }
+      const pad = (hour, minute) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+      intervals.push([pad(startHour, startMinute), pad(endHour, endMinute)]);
+    }
+    return intervals.length ? intervals : null;
+  }
+
+  function intervalsOf(state) {
+    return state.intervals || DEFAULT_INTERVALS;
+  }
+
+  // --- /commit: reparte las acciones registradas en los intervalos de la jornada (como
+  // dump_commit de la CLI) y genera una línea por acción para el time-tracker ---
+
+  // primer #alias de un texto, sin signos de puntuación salvo "-"
+  function aliasFromText(text) {
+    const word = text.split(/\s+/).find((candidate) => candidate.startsWith("#"));
+    return word ? word.replace(/[!"#$%&'()*+,./:;<=>?@[\\\]^_`{|}~]/g, "") : "";
+  }
+
+  // redondea al cuarto de hora más cercano
+  function roundTime(date) {
+    const quarter = 15 * 60 * 1000;
+    const discarded = ((date.getMinutes() % 15) * 60 + date.getSeconds()) * 1000;
+    return new Date(date.getTime() - discarded + (discarded >= quarter / 2 ? quarter : 0));
+  }
+
+  // Publicadores (register2shptime y register2echo de la CLI): HH:MM si es hoy; si no, ISO 8601
+  const PUBLISHERS = {
+    shptime: (project, note, start, end, now) =>
+      `shptime add -n ${project || "Otros"} -t "${note}" -s ${clock(start, now)} -e ${clock(end, now)}`,
+    echo: (project, note, start, end, now) =>
+      `echo "${note} from ${clock(start, now)} to ${clock(end, now)}${project ? ` #${project}` : ""}"`,
+  };
+
+  function clock(date, now) {
+    return timestampFor(date).slice(0, 10) === timestampFor(now).slice(0, 10)
+      ? timeOfDay(date).slice(0, 5)
+      : timestampFor(date);
+  }
+
+  // actions: [{ date, note }] de la más antigua a la más reciente
+  function dumpCommit(actions, intervals, publisher, now) {
+    const lines = [];
+    const dayOf = (date) => timestampFor(date).slice(0, 10);
+    for (const day of [...new Set(actions.map((action) => dayOf(action.date)))].sort()) {
+      const dayIntervals = intervals.map((interval) =>
+        interval.map((hour) => new Date(`${day}T${hour.padStart(5, "0")}:00`)),
+      );
+      const dayActions = actions.filter((action) => dayOf(action.date) === day);
+      let current = 0;
+      let startTime = roundTime(dayIntervals[0][0]);
+
+      for (const [index, action] of dayActions.entries()) {
+        let endTime = roundTime(dayIntervals[current][1]);
+        const project = aliasFromText(action.note);
+        if (action.date < endTime) {
+          endTime = index < dayActions.length - 1 ? roundTime(action.date) : endTime;
+          lines.push(publisher(project, action.note, startTime, endTime, now));
+          startTime = endTime;
+        } else {
+          lines.push(publisher(project, action.note, startTime, endTime, now));
+          if (current < dayIntervals.length - 1) {
+            current += 1;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+    return lines;
+  }
+
+  // Marcas del registro de acciones (como en register.csv de la CLI)
+  const COMMITTED = "--committed until here--";
+  const SESSION_MARKS = ["--open tareator--", "--close tareator--", COMMITTED];
+
+  // Acciones registradas desde el último commit (de la más antigua a la más reciente)
+  function actionsSinceLastCommit(state) {
+    const lastCommit = state.register.map((row) => row.action).lastIndexOf(COMMITTED);
+    return state.register
+      .slice(lastCommit + 1)
+      .filter((row) => !SESSION_MARKS.includes(row.action));
+  }
+
   function commandResult(state, command, now) {
     if (!command) {
       return taskList(state);
@@ -322,8 +437,49 @@
       }
       return result.lines;
     }
+    if (command === "/commit" || command.startsWith("/commit ")) {
+      const publisher = command.slice("/commit".length).trim() || "shptime";
+      if (!PUBLISHERS[publisher]) {
+        return ["[!] uso: /commit [shptime|echo]"];
+      }
+      const actions = actionsSinceLastCommit(state).map((row) => ({
+        date: new Date(row.timestamp),
+        note: row.action.replaceAll('"', "'"),
+      }));
+      if (!actions.length) {
+        return ["[-] nada para hacer commit"];
+      }
+      const lines = dumpCommit(actions, intervalsOf(state), PUBLISHERS[publisher], now);
+      if (!lines.length) {
+        return ["[-] ningún intervalo de tu jornada laboral cubre esas acciones (/intervalos)"];
+      }
+      return {
+        pendingConfirmation: {
+          prompt: ["commit:", ...lines, "marcar estas acciones como publicadas? [S/n]"].join("\n"),
+          confirm: () => {
+            state.register.push({ timestamp: timestampFor(now), action: COMMITTED });
+            return [`${lines.length} línea(s) de commit: ya puedes publicarlas en tu time-tracker`];
+          },
+          reject: ["[-] commit no marcado"],
+        },
+      };
+    }
+    if (command === "/intervalos" || command.startsWith("/intervalos ")) {
+      const args = command.slice("/intervalos".length).trim();
+      if (args) {
+        const intervals = parseIntervals(args);
+        if (!intervals) {
+          return ["[!] uso: /intervalos 09:00-13:30 14:00-17:30 (en orden y sin solaparse)"];
+        }
+        state.intervals = intervals;
+      }
+      return [
+        `intervalos de tu jornada laboral: ${intervalsOf(state).map((interval) => interval.join("-")).join(" ")}`,
+        ...(args ? [] : ["(para cambiarlos: /intervalos 09:00-13:30 14:00-17:30)"]),
+      ];
+    }
     if (command === "/registro") {
-      return state.register.map((row) => `${row.timestamp},${row.action}`);
+      return actionsSinceLastCommit(state).map((row) => `${row.timestamp},${row.action}`);
     }
     if (command === "/clear") {
       state.entries = state.entries.filter(
@@ -356,7 +512,7 @@
   }
 
   // Comandos que completa el tabulador (como complete_commands de la CLI)
-  const COMMANDS = ["/registro", "/clear", "/deshacer"];
+  const COMMANDS = ["/registro", "/commit", "/intervalos", "/clear", "/deshacer"];
 
   function commonPrefix(words) {
     return words.reduce((prefix, word) => {
@@ -373,6 +529,11 @@
 
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
+      const heading = /^##\s+(.+)$/.exec(line);
+      if (heading) {
+        entries.push({ type: "project", text: heading[1].trim() });
+        continue;
+      }
       if (!line || line.startsWith("#")) {
         continue;
       }
@@ -411,6 +572,20 @@
     return entries;
   }
 
+  // Lista de tareas en Markdown (como los ficheros .md de la CLI): "- [ ] tarea", "- [/] tarea"
+  // (en progreso) y "- [x] tarea" (hecha); el resto de líneas se ignora
+  function parseMarkdownTasks(text) {
+    const entries = [];
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^\s*-\s+\[([ xX/])\]\s*(.*?)\s*$/.exec(line);
+      if (match && match[2]) {
+        const status = { " ": "to-do", "/": "wip" }[match[1]] || "done";
+        entries.push({ type: "task", text: match[2], status, ...(status === "done" ? { doneDate: "" } : {}) });
+      }
+    }
+    return entries;
+  }
+
   function todoTxtFor(state) {
     const today = timestampFor(new Date()).slice(0, 10);
     const tasks = state.entries
@@ -425,7 +600,12 @@
         return entry.text;
       })
       .join("\n");
-    return tasks ? `${tasks}\n` : "";
+    const headings = state.entries
+      .filter((entry) => entry.type === "project")
+      .map((entry) => `## ${entry.text}`)
+      .join("\n");
+    const lines = [tasks, headings].filter(Boolean).join("\n\n");
+    return lines ? `${lines}\n` : "";
   }
 
   function downloadTodoTxt(state) {
@@ -671,7 +851,7 @@
         write(result);
       } else if (result.pendingConfirmation) {
         pendingConfirmation = result.pendingConfirmation;
-        write([result.pendingConfirmation.prompt]);
+        write(result.pendingConfirmation.prompt.split("\n"));
       }
     }
 
@@ -906,10 +1086,16 @@
       const reader = new FileReader();
       reader.addEventListener("load", () => {
         try {
-          const importedTasks = parseTodoTxt(String(reader.result));
+          const parse = /\.(md|markdown)$/i.test(file.name || "") ? parseMarkdownTasks : parseTodoTxt;
+          const imported = parse(String(reader.result));
+          const headings = state.entries.filter((entry) => entry.type === "project");
+          const newHeadings = imported.filter(
+            (entry) => entry.type === "project" && !headings.some((known) => known.text === entry.text),
+          );
           state.entries = [
-            ...state.entries.filter((entry) => entry.type === "project"),
-            ...importedTasks,
+            ...headings,
+            ...newHeadings,
+            ...imported.filter((entry) => entry.type === "task"),
           ];
           saveState(state);
           if (io) {
