@@ -79,6 +79,7 @@ class FakeElement {
 function createDocument(extra = {}) {
   const handlers = new Map();
   const stylesById = new Map();
+  const elementsById = new Map();
   const head = {
     appendChild(style) {
       stylesById.set(style.id, style);
@@ -92,8 +93,13 @@ function createDocument(extra = {}) {
     addEventListener(event, handler) {
       handlers.set(event, handler);
     },
+    body: {
+      appendChild(element) {
+        elementsById.set(element.id, element);
+      },
+    },
     getElementById(id) {
-      return stylesById.get(id) ?? null;
+      return stylesById.get(id) ?? elementsById.get(id) ?? null;
     },
     createElement: (tagName) => new FakeElement(tagName),
     querySelectorAll() {
@@ -113,8 +119,6 @@ function createWebApp(options = {}) {
   const downloads = [];
   const errors = [];
   const alerts = [];
-  const textarea = { tabIndex: -1, focusCount: 0, focus() { this.focusCount += 1; } };
-  const textboxScreen = { querySelector: (selector) => (selector === "textarea" ? textarea : null) };
   const clipboardTarget = { matches: (selector) => selector.includes("x-screen") };
   const textboxTarget = { matches: (selector) => selector.includes('[role="textbox"]') };
   let terminalIO;
@@ -122,7 +126,6 @@ function createWebApp(options = {}) {
   let syncCalls = 0;
 
   const frameDocument = createDocument({
-    querySelector: (selector) => (selector === 'x-screen[role="textbox"]' ? textboxScreen : null),
     getSelection: () => ({ toString: () => options.frameSelectedText || "" }),
   });
   const frame = { contentDocument: frameDocument, addEventListener() {} };
@@ -209,6 +212,7 @@ function createWebApp(options = {}) {
     constructor() {
       terminal = this;
       this.screenSize = { width: 80 };
+      this.keyboard = { characterEncoding: "utf-8" };
       const io = {
         println: (line) => output.push(String(line)),
         print: (text) => {
@@ -310,6 +314,7 @@ function createWebApp(options = {}) {
   const context = {
     Blob,
     Date,
+    setTimeout: (callback) => callback(),
     FileReader,
     MutationObserver,
     Uint8ClampedArray,
@@ -425,7 +430,6 @@ function createWebApp(options = {}) {
     },
     terminalElement,
     terminalWidths,
-    textarea,
     type,
     copy: () => dispatchCopy(document, [clipboardTarget, terminalElement]),
     copyFromFrame: () => dispatchCopy(frameDocument, [textboxTarget]),
@@ -720,16 +724,54 @@ test("row styles are injected once in the page and in the hterm iframe", () => {
   assert.equal(app.frameDocument.stylesById.size, 1);
 });
 
-test("pointerdown on the terminal focuses the textarea used by mobile keyboards", () => {
+test("tapping the terminal focuses an editable helper textarea on click, not on pointerdown", () => {
   const app = createWebApp();
-  const pointerdown = app.frameDocument.handlers.get("pointerdown");
+  const doc = app.frameDocument;
 
-  pointerdown({ composedPath: () => [{ matches: () => false }] });
-  assert.equal(app.textarea.focusCount, 0);
+  // hterm enfoca x-screen en su mousedown, después de pointerdown: solo "click" llega después
+  assert.equal(doc.handlers.has("pointerdown"), false);
+  const click = doc.handlers.get("click");
 
-  pointerdown({ composedPath: () => [app.terminalElement] });
-  assert.equal(app.textarea.focusCount, 1);
-  assert.equal(app.textarea.tabIndex, 0);
+  click({ composedPath: () => [{ matches: () => false }] }); // fuera del terminal
+  assert.equal(doc.getElementById("tareator-input"), null);
+
+  click({ composedPath: () => [app.terminalElement] });
+  const input = doc.getElementById("tareator-input");
+  assert.equal(input.tagName, "textarea");
+  assert.equal(input.focusCount, 1);
+  assert.equal(input.focusOptions.preventScroll, true); // sin saltos de página al enfocar
+  assert.equal(input.attributes.get("autocapitalize"), "off");
+  assert.equal(input.attributes.get("autocorrect"), "off");
+  assert.equal(input.attributes.get("spellcheck"), "false");
+  assert.match(input.style.cssText, /font-size: 16px/); // iOS no hace zoom con 16px o más
+
+  click({ composedPath: () => [app.terminalElement] }); // se reutiliza, no se duplica
+  assert.equal(doc.getElementById("tareator-input"), input);
+  assert.equal(input.focusCount, 2);
+});
+
+test("the helper textarea is emptied after each input, but not in the middle of a composition", () => {
+  const app = createWebApp();
+  app.frameDocument.handlers.get("click")({ composedPath: () => [app.terminalElement] });
+  const input = app.frameDocument.getElementById("tareator-input");
+
+  input.value = "ho";
+  input.oninput({ isComposing: true });
+  assert.equal(input.value, "ho");
+
+  input.value = "hola";
+  input.oncompositionend();
+  assert.equal(input.value, "");
+
+  input.value = "x";
+  input.oninput({ isComposing: false });
+  assert.equal(input.value, "");
+});
+
+test("typed text is not re-encoded as UTF-8, so accents and ñ reach onKeystroke", () => {
+  const app = createWebApp();
+
+  assert.equal(app.terminal().keyboard.characterEncoding, "raw");
 });
 
 test("web terminal paste button reads and inserts clipboard text", async () => {
