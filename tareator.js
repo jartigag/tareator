@@ -1070,6 +1070,16 @@
       const terminalContainer = document.querySelector("#terminal");
       terminalContainer.replaceChildren();
       terminal.decorate(terminalContainer);
+      // Tras imprimir cada carácter, hterm mueve la selección del documento a su cursor (caret de
+      // accesibilidad). En Android el teclado depende de que la selección esté en un campo editable,
+      // así que se ocultaba tras la primera letra. Mientras se escribe en #tareator-input no se toca.
+      const screenPrototype = Object.getPrototypeOf(terminal.screen_);
+      const syncSelectionCaret = screenPrototype.syncSelectionCaret;
+      screenPrototype.syncSelectionCaret = function (selection) {
+        if (terminal.document_.activeElement?.id !== "tareator-input") {
+          syncSelectionCaret.call(this, selection);
+        }
+      };
       // Cada línea es una sola fila: sin ajuste automático hterm nunca la parte en varias
       // (ni marca filas con line-overflow); si no cabe, el terminal se ensancha (fitTerminalWidth)
       terminal.setWraparound(false);
