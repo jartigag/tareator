@@ -931,36 +931,20 @@
       }
 
       // Teclado táctil. hterm solo enfoca x-screen (no editable: no hay teclado) y detiene el
-      // textInput de su propio textarea (el de pegar), así que enfocar ese no sirve. Se usa un
-      // textarea propio, cuyo texto llega a hterm por el textInput que burbujea hasta el body.
+      // textInput de su textarea de pegar. Se usa un textarea propio dentro del iframe: el texto
+      // llega a hterm por el textInput que burbujea hasta el body. Nunca se escribe su value por
+      // script: en Android eso reinicia la conexión con el teclado y lo oculta tras cada letra.
       function focusMobileTextarea(targetDocument) {
-        let input = targetDocument.getElementById("tareator-input");
-        if (!input) {
-          input = targetDocument.createElement("textarea");
-          input.id = "tareator-input";
-          input.setAttribute("autocapitalize", "off");
-          input.setAttribute("autocomplete", "off");
-          input.setAttribute("autocorrect", "off");
-          input.setAttribute("spellcheck", "false");
-          input.setAttribute("aria-hidden", "true");
-          input.setAttribute("tabindex", "-1");
-          // font-size: 16px evita que iOS haga zoom al enfocar un campo con letra menor
-          input.style.cssText =
-            "position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px;";
-          // el texto ya lo ha recibido hterm: se vacía el campo (sin romper una composición en curso)
-          input.addEventListener("input", (event) => {
-            if (!event.isComposing) {
-              input.value = "";
-            }
-          });
-          input.addEventListener("compositionend", () => {
-            setTimeout(() => {
-              input.value = "";
-            }, 0);
-          });
-          targetDocument.body.appendChild(input);
+        if (!targetDocument.getElementById("tareator-input")) {
+          // font-size: 16px evita el zoom de iOS al enfocar
+          targetDocument.body.insertAdjacentHTML(
+            "beforeend",
+            `<textarea id="tareator-input" tabindex="-1" autocapitalize="off" autocomplete="off"
+              autocorrect="off" spellcheck="false" style="position: fixed; left: 0; bottom: 0;
+              width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px"></textarea>`,
+          );
         }
-        input.focus({ preventScroll: true });
+        targetDocument.getElementById("tareator-input").focus({ preventScroll: true });
       }
 
       function bindMobileKeyboard(targetDocument) {
