@@ -146,10 +146,30 @@
     return text;
   }
 
+  // Los proyectos de todo.txt (+proyecto) se imprimen como enlaces OSC 8 (hipervínculos de
+  // terminal): ESC ] 8 ; ; URI BEL texto ESC ] 8 ; ; BEL. Al pulsarlos se filtra la lista.
+  const LINK_PREFIX = "tareator:filter?q=";
+  let activeFilter = ""; // +proyecto por el que se filtra la lista ("" = todas las tareas)
+
+  // Etiqueta de todo.txt: +proyecto o @contexto (sin la puntuación que le sigue)
+  const TAG = /(^|\s)([+@][\p{L}\p{N}_-]+)/gu;
+
+  function linkProjects(text) {
+    return text.replace(
+      TAG,
+      (_, space, tag) => `${space}\x1b]8;;${LINK_PREFIX}${encodeURIComponent(tag)}\x07${tag}\x1b]8;;\x07`,
+    );
+  }
+
+  function hasProject(text, tag) {
+    return [...text.matchAll(TAG)].some((match) => match[2].toLowerCase() === tag.toLowerCase());
+  }
+
   function displayedTasks(state) {
     return state.entries
       .map((entry) => ({ entry }))
       .filter(({ entry }) => entry.type === "task")
+      .filter(({ entry }) => !activeFilter || hasProject(entry.text, activeFilter))
       .sort((up, down) => {
         const upKey = taskSortKey(up.entry).toLowerCase();
         const downKey = taskSortKey(down.entry).toLowerCase();
@@ -177,8 +197,17 @@
     const tasks = displayedTasks(state);
     const lines = [""];
 
+    if (activeFilter) {
+      lines.push(
+        tasks.length
+          ? `[+] filtrando por ${activeFilter}`
+          : `[-] no hay tareas con ${activeFilter}`,
+        "",
+      );
+    }
+
     for (const [index, { entry }] of tasks.entries()) {
-      const row = `${index}.${(index>9) ? "" : " "}${MARKS[entry.status]} ${entry.text}`;
+      const row = `${index}.${(index>9) ? "" : " "}${MARKS[entry.status]} ${linkProjects(entry.text)}`;
       lines.push(entry.status === "done" ? `${GRAY}${row}${RESET}` : row);
     }
 
@@ -206,19 +235,21 @@
       "",
       "-----",
       "",
-      "el funcionamiento de tareator se basa en una lista de tareas y un registro",
-      "de acciones. en esta versión web, ambos se guardan en tu navegador.",
+      "funciona sobre dos ficheros:",
+      " - una lista de tareas (.todotxt/.md)",
+      " - un registro de acciones (.csv)",
+      "en esta versión web, ambos se guardan en tu navegador.",
       "",
-      "los botones Importar y Exportar usan ficheros en formato todo-txt.",
-      "también se soporta markdown (- [ ] tarea, - [/] tarea, - [x] tarea)",
-      "",
-      "",
-      "== COMANDOS:",
-      "/registro, /commit, /intervalos, /clear y /deshacer (el tabulador los completa)",
+      "los botones Importar y Exportar usan ficheros en formato todo.txt.",
+      "también soportan markdown (- [ ] tarea, - [/] tarea, - [x] tarea).",
+      "la versión web puede importar/exportar la lista de tareas, pero no el registro de acciones",
       "",
       "== ETIQUETAR TAREAS:",
-      "+proyecto                   etiqueta una tarea con un proyecto",
-      "@contexto                   etiqueta una tarea con un contexto",
+      "las etiquetas +proyecto y @contexto en las tareas son enlaces: al pulsarlas se filtra la lista",
+      "(y, al volver a pulsar, se quita el filtro)",
+      "",
+      "== COMANDOS:",
+      "/registro, /commit, /intervalos, /filtro +proyecto|@contexto, /clear y /deshacer (el tabulador los completa)",
       "",
       ...helpText(),
     ];
@@ -386,6 +417,7 @@
 
   function commandResult(state, command, now) {
     if (!command) {
+      activeFilter = "";
       return taskList(state);
     }
     if (command.toLowerCase() === "h") {
@@ -479,6 +511,14 @@
         ...(args ? [] : ["(para cambiarlos: /intervalos 09:00-13:30 14:00-17:30)"]),
       ];
     }
+    if (command === "/filtro" || command.startsWith("/filtro ")) {
+      const project = command.slice("/filtro".length).trim();
+      if (project && !/^[+@]/.test(project)) {
+        return ["[!] uso: /filtro +proyecto o /filtro @contexto (sin argumento muestra todas las tareas)"];
+      }
+      activeFilter = project;
+      return taskList(state);
+    }
     if (command === "/registro") {
       return actionsSinceLastCommit(state).map((row) => `${row.timestamp},${row.action}`);
     }
@@ -505,15 +545,17 @@
       };
     }
     if (command.length === 1) {
+      activeFilter = "";
       return taskList(state);
     }
 
+    activeFilter = "";
     state.entries.push({ type: "task", text: command, status: "to-do" });
     return taskList(state);
   }
 
   // Comandos que completa el tabulador (como complete_commands de la CLI)
-  const COMMANDS = ["/registro", "/commit", "/intervalos", "/clear", "/deshacer"];
+  const COMMANDS = ["/registro", "/commit", "/intervalos", "/filtro", "/clear", "/deshacer"];
 
   function commonPrefix(words) {
     return words.reduce((prefix, word) => {
@@ -645,8 +687,59 @@
         margin-left: 1ch !important;
         margin-top: 2px !important;
       }
+      .uri-node {
+        color: #72a5ff;
+        cursor: pointer;
+        text-decoration: underline dotted;
+      }
     `;
     (targetDocument.head || targetDocument.documentElement).appendChild(style);
+  }
+
+  // hterm 2.0.2 no implementa OSC 8 (hipervínculos). Se añade igual que en el hterm actual
+  // (https://chromium.googlesource.com/apps/libapps/+/HEAD/hterm/docs/ControlSequences.md):
+  // el manejador OSC 8 guarda el enlace en los atributos de texto y las celdas con enlace se
+  // crean como <span class="uri-node">, que al pulsarse llaman a openLink(uri).
+  function enableHyperlinks({ TextAttributes }, { VT }, openLink) {
+    const proto = TextAttributes.prototype;
+    const { reset, isDefault, createContainer, matchesContainer } = proto;
+    proto.uri = null;
+    proto.uriId = null;
+    proto.reset = function () {
+      reset.call(this);
+      this.uri = null;
+      this.uriId = null;
+    };
+    proto.isDefault = function () {
+      return isDefault.call(this) && !this.uri;
+    };
+    proto.createContainer = function (text) {
+      const node = createContainer.call(this, text);
+      if (this.uri) {
+        const { uri } = this;
+        node.uri = uri;
+        node.uriId = this.uriId;
+        node.className = `${node.className} uri-node`.trim();
+        node.title = decodeURIComponent(uri.slice(LINK_PREFIX.length));
+        node.addEventListener("click", () => openLink(uri));
+      }
+      return node;
+    };
+    proto.matchesContainer = function (node) {
+      return (
+        matchesContainer.call(this, node) &&
+        this.uri == node.uri &&
+        this.uriId == node.uriId
+      );
+    };
+
+    // OSC 8 ; id=ID ; URI: empieza el enlace; con URI vacío, lo termina
+    VT.OSC["8"] = function (parseState) {
+      const [params, uri] = parseState.args[0].split(";");
+      const attributes = this.terminal.getTextAttributes();
+      attributes.uri = uri || null;
+      attributes.uriId = uri ? (params.match(/(?:^|:)id=([^:]*)/) || [])[1] || "" : null;
+    };
   }
 
   const MOBILE_QUERY = "(max-width: 700px)"; // el mismo punto de corte que styles.css
@@ -767,7 +860,10 @@
     function send(text) {
       if (io) {
         onPaste(text);
-        document.querySelector("#terminal").focus({ preventScroll: true });
+        const frame = document.querySelector("#terminal iframe");
+        (frame?.contentDocument?.getElementById("tareator-input") ?? document.querySelector("#terminal")).focus({
+          preventScroll: true,
+        });
       }
     }
 
@@ -796,7 +892,7 @@
     }
 
     function columnsOf(rawText) {
-      const text = rawText.replace(/\x1b\[[0-9;]*m/g, "");
+      const text = rawText.replace(/\x1b\[[0-9;]*m/g, "").replace(/\x1b\]8;[^\x07]*\x07/g, "");
       const wideCharacters =
         text.match(/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe6f\uff00-\uff60\uffe0-\uffe6]/g) || [];
       return text.length + wideCharacters.length;
@@ -1121,6 +1217,7 @@
             ...newHeadings,
             ...imported.filter((entry) => entry.type === "task"),
           ];
+          activeFilter = "";
           saveState(state);
           if (io) {
             write(taskList(state));
@@ -1143,6 +1240,7 @@
       pasteFromClipboard,
       toggleTaskMenu,
       send,
+      activeFilter: () => activeFilter,
       exportState: () => downloadTodoTxt(state),
     };
   }
@@ -1174,7 +1272,13 @@
   });
 
   window.addEventListener("load", () => {
-    require(["hterm/terminal"], (htermTerminal) => {
+    require(["hterm/terminal", "hterm/text_attributes", "hterm/vt"], (htermTerminal, textAttributes, vt) => {
+      enableHyperlinks(textAttributes, vt, (uri) => {
+        if (uri.startsWith(LINK_PREFIX)) {
+          const tag = decodeURIComponent(uri.slice(LINK_PREFIX.length));
+          controller.send(`/filtro ${controller.activeFilter() === tag ? "" : tag}\n`);
+        }
+      });
       controller.initialize(htermTerminal);
     }, (error) => {
       const terminal = document.querySelector("#terminal");
