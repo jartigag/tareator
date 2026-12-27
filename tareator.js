@@ -198,6 +198,7 @@
     const lines = [""];
 
     if (activeFilter) {
+      lines.pop();
       lines.push(
         tasks.length
           ? `[+] filtrando por ${activeFilter}`
@@ -812,7 +813,7 @@
       // taskList(state) empieza con [""] (1 línea vacía antes de la tarea 0)
       taskMenu.style.top = "0";
       taskMenu.style.left = `-${TASK_LEFT_COLUMNS * characterWidth}px`;
-      taskMenu.style.marginTop = `${LINES_BEFORE_TASKS * rowHeight}px`;
+      taskMenu.style.marginTop = `${(LINES_BEFORE_TASKS + (activeFilter? 1 : 0)) * rowHeight}px`;
       taskMenu.style.font = `${fontSize}px/${rowHeight}px ${screen.fontFamily}`;
       taskMenu.style.setProperty("--terminal-bg", screen.backgroundColor);
 
